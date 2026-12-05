@@ -106,4 +106,6 @@ same validation in GitHub Actions.
   permissions still apply; standalone sync requires an existing checkout, and read-only review
   does not gain publication authority.
   Merge requests and active workflows wait for pending CI and recheck readiness afterward;
-  standalone status checks remain one-shot.
+  standalone status checks remain one-shot. Authorized merges monitor through the queue until
+  `MERGED`, recovering routine default-branch conflicts with rebase, validation, and current-head
+  reviews before re-enqueueing. Material changes require human direction.

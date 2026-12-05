@@ -178,8 +178,9 @@ green required checks, no blocking feedback, and a clean merge state.
 ### 11. Finish At Merge Readiness Or Merge
 
 Report the PR as ready with its reviewed head SHA and remaining unverified areas. If the original
-user request explicitly authorized merging, use `pr-merge`. Otherwise stop at readiness and wait
-for a separate merge request.
+user request explicitly authorized merging, use `pr-merge` and continue until confirmed `MERGED`,
+including routine conflict recovery and re-enqueueing after fresh current-head gates. A queued PR
+is not completed delivery. Otherwise stop at readiness and wait for a separate merge request.
 
 For a child issue, also report the delivery parent, completed and remaining materialized siblings,
 blocked dependencies, and any planned slices not yet materialized. A single `pr-workflow` invocation

@@ -32,12 +32,16 @@ description: Rebase the current feature branch onto the latest repository defaul
    - edit the file to preserve the correct combined behavior;
    - stage only resolved files with `git add`; and
    - continue with `git rebase --continue` until complete.
-7. Run the relevant validation required by repository guidance.
+7. Compare the pre/post-rebase changes and run the relevant validation required by repository
+   guidance. When called by `pr-merge`, stop before publishing if resolving conflicts requires
+   material behavior/design/scope changes or an unresolved human decision, regardless of diff size.
 8. If the current branch was already pushed, update that same remote branch with
-   `git push --force-with-lease`. Treat a request to run this skill, or an active `pr-workflow` or
-   `pr-workflow-loop`, as authorization for the rebase and this lease-protected update; do not ask
-   for separate approval. Re-fetch PR state after the push. If the lease rejects the update, stop,
-   re-fetch, and re-evaluate the remote changes instead of retrying with `--force`.
+   `git push --force-with-lease`. Treat a request to run this skill, an authorized `pr-merge`, or an
+   active `pr-workflow`/`pr-workflow-loop` as authorization for this update; do not ask separately.
+   For merge recovery, verify the PR is still open and its remote head matches the pre-rebase
+   snapshot before pushing. Re-fetch PR state afterward; changed heads need fresh review and CI.
+   If the lease rejects the update, stop and re-evaluate remote changes instead of retrying with
+   `--force`.
 
 Do not use `git reset --hard`, `git push --force`, bypass conflicts, or discard changes without
 explicit approval.
