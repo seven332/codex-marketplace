@@ -39,9 +39,9 @@ design or behavior changes. Queue acceptance is not completion.
    conflict with the default target via `rebase-default-branch`; a conflict only with another
    queued PR is not one. Do not carry approval to a changed target or materially changed intent.
    Restart all gates on the published head; if recovery cannot advance it, report the blocker.
-4. Run `pr-check check` for the same PR and head. Stop for failed/cancelled required checks or a
-   waiting blocker. If CI is pending, use `pr-check watch` without another approval, then repeat
-   this check on fresh head/results. Do not enable GitHub auto-merge unless the user explicitly asks.
+4. Run `pr-check check` on the same head. Stop for failed/cancelled required checks or a waiting
+   blocker. For pending CI, use a bounded wait as in step 9, then return to step 3 even if CI is
+   still pending. Waiting needs no further approval. Do not enable auto-merge unless explicitly requested.
 5. Use `pr-address-review inspect` to inspect unresolved feedback. Stop while any
    actionable thread, unanswered blocking question, or requested change remains; return to the PR
    feedback loop instead of fixing it inside this terminal merge skill.
@@ -59,12 +59,11 @@ design or behavior changes. Queue acceptance is not completion.
    inspect the allowed strategies with
    `gh repo view --json mergeCommitAllowed,rebaseMergeAllowed,squashMergeAllowed` and prefer squash
    when it is allowed.
-8. Immediately before submitting, refresh PR/queue state and the gates in steps 4–6. Return to step 3
-   for terminal state, head change, conflict, or removal since the last read. Do not write on
-   changed base or closing scope, failed/cancelled required checks, missing approvals, or blocking
-   feedback. For pending PR-head CI, use step 4.
+8. Refresh PR and queue state first. Return to step 3 for terminal state, changed head, conflict,
+   or removal. Monitor an active request in step 9 without resubmitting. Only for an open,
+   unscheduled PR, recheck steps 4–6 immediately before submission. Do not write on a changed
+   base or closing scope, failed/cancelled required checks, missing approvals, or blocking feedback.
 
-   - Already queued or awaiting auto-merge: monitor in step 9 without resubmitting.
    - Queue required: check eligibility for entry, not the merge-group checks that run only after
      entry. Use GraphQL `enqueuePullRequest` with the PR node ID and the reviewed SHA as
      `expectedHeadOid`. This enqueues now or fails; it never silently enables auto-merge. Leave the
