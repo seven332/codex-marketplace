@@ -8,9 +8,10 @@ description: Rebase the current feature branch onto the latest repository defaul
 ## Workflow
 
 1. Check the current branch and working tree with `git status --short --branch`. For a pushed
-   branch, record its verified push remote/ref and actual tip before rebasing. Stop if that tip is
-   not in the local history. For PR recovery, require local HEAD and that tip to equal the PR's
-   `headRefOid` in the correct head repository/ref. Do not include local-only commits in recovery.
+   branch, verify a single push destination/ref and record its live tip. Stop if that tip is
+   not in local history. For PR recovery, require the intended PR branch checked out and both
+   tips equal to its published `headRefOid`. Do not rewrite a queued head (return it to the caller
+   to monitor), or one with auto-merge armed (report the blocker; do not disable it).
 2. Refuse to rebase when uncommitted changes are present. Ask how the user wants to handle them;
    do not stash or discard automatically.
 3. Detect the default branch:
@@ -27,7 +28,7 @@ description: Rebase the current feature branch onto the latest repository defaul
    Stop if either value is empty. For PR recovery, verify this upstream is the PR's actual base
    repository and default ref, not a same-named branch in a fork. Do not use a default-branch
    rebase to repair a non-default target. Fetch the verified remote with `git fetch "$DEFAULT_REMOTE"`.
-5. Rebase with `git rebase "$DEFAULT_UPSTREAM"`.
+5. Rebase only the checked-out branch with `git -c rebase.updateRefs=false rebase "$DEFAULT_UPSTREAM"`.
 6. For each conflict:
    - understand the intended behavior on both sides;
    - follow the
@@ -39,12 +40,14 @@ description: Rebase the current feature branch onto the latest repository defaul
 7. Compare the feature diff before and after rebase relative to each base, and run relevant
    validation. Stop before publishing a material behavior, design, or scope change, regardless
    of diff size or which skill called this one.
-8. If already pushed, update only that branch. For PR recovery, recheck that the PR is open and
-   its base and head repository/ref are unchanged. Push the validated commit with a lease pinned
-   to the original published OID, not a tracking ref that a background fetch can advance:
+8. If already pushed, update only that branch. Before a PR recovery push, recheck that the PR is
+   open with the same base and head repository/ref, no active queue/auto-merge request, and no
+   newer manual removal or cancellation. Push the validated OID with the original remote tip
+   as the lease, without publishing tags or submodule commits:
    ```bash
    ref="refs/heads/${HEAD_REF:?}"
-   git push --force-with-lease="$ref:${OLD_HEAD:?}" "${HEAD_REMOTE:?}" "${REBASED_HEAD:?}:$ref"
+   git push --no-follow-tags --recurse-submodules=check --force-with-lease="$ref:${OLD_HEAD:?}" \
+     "${HEAD_REMOTE:?}" "${REBASED_HEAD:?}:$ref"
    ```
    This skill request, an authorized `pr-merge`, or an active `pr-workflow`/`pr-workflow-loop`
    covers the same-branch lease update. On rejection, inspect the remote change instead of

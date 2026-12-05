@@ -20,10 +20,11 @@ design or behavior changes. Queue acceptance is not completion.
    ```bash
    gh pr view <pr-number> --json id,number,url,state,mergedAt,mergeCommit,isDraft,reviewDecision,mergeable,mergeStateStatus,headRefOid,headRefName,baseRefName,autoMergeRequest,closingIssuesReferences,comments
    ```
-   If already `MERGED`, go to step 9; stop if closed without merging. Record the authorized base
-   and head. Check the base's queue policy (`isMergeQueueEnabled`) and this PR's membership
-   (`mergeQueueEntry`) via GraphQL. On resumption, check for removal or cancellation; a changed
-   base or materially changed PR intent needs a new decision.
+   If already `MERGED`, go to step 9; stop if closed without merging. Keep the authorized base,
+   closing scope, and reviewed head for each attempt. Query `isMergeQueueEnabled` and
+   `mergeQueueEntry` via GraphQL. On resume or retry without an active request, check the timeline
+   and merge-group results for the last attempt under this approval before writing. Stop for manual
+   cancellation, unexplained removal, or a failed group check that is still unresolved.
    Stop for a draft, requested changes, or an unidentified head. Recheck unknown mergeability
    after CI; missing required approval still blocks submission.
    For an issue-backed workflow, verify closing references against the exact implementation issue
@@ -31,10 +32,11 @@ design or behavior changes. Queue acceptance is not completion.
    parent, an unrelated sibling, or another unintended issue, or if an implementation issue that
    should close on merge is missing. Do not require a closing reference for standalone PRs or when
    the target branch and workflow intentionally use a non-closing issue link.
-   For a confirmed conflict with the default target, use `rebase-default-branch`. Merge approval
-   covers its intent-preserving, same-branch update. Restart these checks on the published head:
-   the user's merge approval carries forward, not old reviews or CI. Do not rebase a non-default
-   target or treat a conflict only with another queued PR as a default-branch conflict.
+   Recover a confirmed conflict with the default target via `rebase-default-branch`; a conflict
+   only with another queued PR is not one. Monitor a still-queued head in step 9. If recovery
+   needs a push while auto-merge is armed, report the blocker. Approval covers intent-preserving
+   recovery, not a changed target or materially changed intent. Restart all gates on the published
+   head; if recovery cannot advance it, report the blocker instead of looping.
 4. Run `pr-check check` for the same PR and head. Stop for failed/cancelled required checks or a
    waiting blocker. If CI is pending, use `pr-check watch` without another approval, then repeat
    this check on fresh head/results. Do not enable GitHub auto-merge unless the user explicitly asks.
@@ -57,34 +59,34 @@ design or behavior changes. Queue acceptance is not completion.
    `gh repo view --json mergeCommitAllowed,rebaseMergeAllowed,squashMergeAllowed` and prefer squash
    when it is allowed.
 8. Immediately before submitting, refresh the PR and queue state, `pr-check check`, and
-   `pr-address-review inspect`. A terminal state, changed head, or confirmed conflict returns to
-   step 3; pending PR-head CI returns to step 4. Stop for a changed base or closing scope,
-   failed/cancelled required checks, missing approvals, or blocking feedback. Do not undo a
-   newer manual removal or auto-merge cancellation.
+   `pr-address-review inspect`. Return to step 3 for terminal state, head change, conflict, or
+   removal since the last read. Do not write on changed base or closing scope, failed/cancelled
+   required checks, missing approvals, or blocking feedback. For pending PR-head CI, use step 4.
 
    - Already queued or awaiting auto-merge: monitor in step 9 without resubmitting.
    - Queue required: check eligibility for entry, not the merge-group checks that run only after
      entry. Use GraphQL `enqueuePullRequest` with the PR node ID and the reviewed SHA as
      `expectedHeadOid`. This enqueues now or fails; it never silently enables auto-merge. Leave the
      strategy to the queue and do not pass `--delete-branch` when enqueueing.
-   - Direct merge: require proven merge readiness and use the chosen strategy and reviewed head, e.g.
-     `gh pr merge <pr-number> --squash --match-head-commit "${HEAD_OID:?}"`.
+   - Direct merge: require proven merge readiness. Use GraphQL `mergePullRequest` with the PR
+     node ID, chosen `mergeMethod`, and reviewed SHA as `expectedHeadOid`. Do not let a CLI
+     choose auto-merge if queue policy changes between the read and the write.
 
-   On an error or uncertain response, re-read before retrying: monitor an accepted request,
-   handle a confirmed conflict in step 3, or report an unexplained failure without resubmitting.
-   Do not use `--admin` unless the user explicitly requests bypassing protections and understands
+   On an error or uncertain response, re-read: monitor an accepted request, return to step 3
+   for a changed head or confirmed conflict, or step 4 for pending checks. Do not retry an
+   unchanged rejection.
+   Do not bypass protections unless the user explicitly requests it and understands
    which protection will be bypassed.
 9. Monitor until GitHub reports `state: MERGED`, then verify `mergedAt` and `mergeCommit`. Neither
    CLI success, green head checks, nor a queue entry proves completion. Use bounded event waits
    or paced reads. Refresh PR and queue state on attach/reconnect, events, and interval expiry:
    a queue removal need not emit a PR event. An idle interval is not a deadline; keep waiting
    with progress updates while still queued or awaiting auto-merge.
-   Recheck affected gates on change. If the PR is still open but no longer queued or awaiting
-   auto-merge, inspect the latest removal reason and merge-group checks. If a confirmed
-   default-branch conflict caused removal, recover in step 3, submit once via step 8 after
-   fresh gates, and keep monitoring. Stop for manual or unexplained removal, genuine failure,
-   required human action, closure without merge, cancellation, or an applicable overall wait
-   limit; report the actual state.
+   Recheck affected gates on change. If the request disappears while still open, return to step 3
+   for the same removal check used on resume. After verified recovery, submit once via step 8
+   and continue monitoring. Report a genuine blocker, closure without merge, cancellation, or an
+   overall wait limit as such. If a different head or base merged while waiting, report the actual
+   merge without crediting the reviewed delivery or cleaning up its branch.
 10. Only after confirmed merge, use `sync-default-branch` for a default-branch target. For another
     target, do not switch branches implicitly. Defer branch cleanup until confirmed merge; skip it
     if it would delete newer work or disturb another checkout. Report the merge commit and target.
