@@ -7,7 +7,10 @@ description: Rebase the current feature branch onto the latest repository defaul
 
 ## Workflow
 
-1. Check the current branch and working tree with `git status --short --branch`.
+1. Check the current branch and working tree with `git status --short --branch`. For a pushed
+   branch, record its verified push remote/ref and actual tip before rebasing. Stop if that tip is
+   not in the local history. For PR recovery, require local HEAD and that tip to equal the PR's
+   `headRefOid` in the correct head repository/ref. Do not include local-only commits in recovery.
 2. Refuse to rebase when uncommitted changes are present. Ask how the user wants to handle them;
    do not stash or discard automatically.
 3. Detect the default branch:
@@ -21,27 +24,32 @@ description: Rebase the current feature branch onto the latest repository defaul
    DEFAULT_UPSTREAM=$(git rev-parse --abbrev-ref "$DEFAULT_BRANCH@{upstream}" 2>/dev/null)
    DEFAULT_REMOTE=$(git config --get "branch.$DEFAULT_BRANCH.remote")
    ```
-   Stop if either value is empty. Do not guess a remote or rebase target. Fetch the configured
-   remote with `git fetch "$DEFAULT_REMOTE"`.
+   Stop if either value is empty. For PR recovery, verify this upstream is the PR's actual base
+   repository and default ref, not a same-named branch in a fork. Do not use a default-branch
+   rebase to repair a non-default target. Fetch the verified remote with `git fetch "$DEFAULT_REMOTE"`.
 5. Rebase with `git rebase "$DEFAULT_UPSTREAM"`.
 6. For each conflict:
    - understand the intended behavior on both sides;
    - follow the
      [filesystem-tool rules](../../references/repository-work-files.md#filesystem-tools) for direct
      conflict file edits;
-   - edit the file to preserve the correct combined behavior;
+   - stop for direction if the intended behavior is unclear; otherwise preserve both sides' intent;
    - stage only resolved files with `git add`; and
    - continue with `git rebase --continue` until complete.
-7. Compare the pre/post-rebase changes and run the relevant validation required by repository
-   guidance. When called by `pr-merge`, stop before publishing if resolving conflicts requires
-   material behavior/design/scope changes or an unresolved human decision, regardless of diff size.
-8. If the current branch was already pushed, update that same remote branch with
-   `git push --force-with-lease`. Treat a request to run this skill, an authorized `pr-merge`, or an
-   active `pr-workflow`/`pr-workflow-loop` as authorization for this update; do not ask separately.
-   For merge recovery, verify the PR is still open and its remote head matches the pre-rebase
-   snapshot before pushing. Re-fetch PR state afterward; changed heads need fresh review and CI.
-   If the lease rejects the update, stop and re-evaluate remote changes instead of retrying with
-   `--force`.
+7. Compare the feature diff before and after rebase relative to each base, and run relevant
+   validation. Stop before publishing a material behavior, design, or scope change, regardless
+   of diff size or which skill called this one.
+8. If already pushed, update only that branch. For PR recovery, recheck that the PR is open and
+   its base and head repository/ref are unchanged. Push the validated commit with a lease pinned
+   to the original published OID, not a tracking ref that a background fetch can advance:
+   ```bash
+   ref="refs/heads/${HEAD_REF:?}"
+   git push --force-with-lease="$ref:${OLD_HEAD:?}" "${HEAD_REMOTE:?}" "${REBASED_HEAD:?}:$ref"
+   ```
+   This skill request, an authorized `pr-merge`, or an active `pr-workflow`/`pr-workflow-loop`
+   covers the same-branch lease update. On rejection, inspect the remote change instead of
+   refreshing the lease just to retry. Verify the published head equals the validated commit;
+   a rewritten PR head needs fresh review and CI.
 
 Do not use `git reset --hard`, `git push --force`, bypass conflicts, or discard changes without
 explicit approval.

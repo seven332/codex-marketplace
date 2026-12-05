@@ -167,13 +167,14 @@ Handle failures before waiting on other checks.
   weaken valid tests merely to pass. Submit the fix through `pr-submit` and restart at step 8.
 - For actionable human, bot, or GitHub App feedback, run `pr-address-review address`. If it changes
   the PR head, restart at step 8; for reply-only work on the same head, repeat step 10.
-- When the PR branch must be updated from the default branch, including for merge conflicts, use
-  `rebase-default-branch`. This workflow invocation authorizes both the rebase and the
-  lease-protected update of that same pushed PR branch; do not ask for separate approval. Restart
-  at step 8 for the rebased head.
+- When a PR targeting the default branch needs an update, use `rebase-default-branch`. Its
+  intent-preserving rebase and same-branch lease push need no separate approval. Restart at step 8
+  for the new head; never rebase a non-default target onto the default branch to fix a conflict.
 
-Repeat steps 8 through 10 until the same head has a clean self-review, an `lgtm` Code Review marker,
-green required checks, no blocking feedback, and a clean merge state.
+Repeat steps 8 through 10 until the same head has a clean self-review, an `lgtm` Code Review
+marker, green required PR-head checks, and no blocking feedback. Require readiness for the
+applicable path: direct merge or queue entry. An already queued PR still needs monitoring when
+merge is authorized.
 
 ### 11. Finish At Merge Readiness Or Merge
 
@@ -187,9 +188,9 @@ blocked dependencies, and any planned slices not yet materialized. A single `pr-
 never starts the next child PR automatically. Use `pr-workflow-loop` only after an explicit request
 for repeated merge-authorized iterations.
 
-After a completed merge, use `sync-default-branch`, confirm the implementation issue and parent
-relationship state, then maintain progress in the open parent's progress block and Plan state
-without appending per-PR progress comments. Read an already closed parent without modifying it
+After `pr-merge` confirms the merge and handles any default-branch sync, confirm the implementation
+issue and parent relationship state. Maintain progress in the open parent's progress block and
+Plan state without appending per-PR progress comments. Read an already closed parent without modifying it
 and report any completion mismatch to the owning loop or user. A single child `pr-workflow` never closes its
 delivery parent. When a parent-bound `pr-workflow-loop` invoked this workflow, return the parent
 state to that loop so it can own the full completion gate and terminal parent closure.
