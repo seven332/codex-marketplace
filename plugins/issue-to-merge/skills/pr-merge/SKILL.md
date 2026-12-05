@@ -32,11 +32,11 @@ design or behavior changes. Queue acceptance is not completion.
    parent, an unrelated sibling, or another unintended issue, or if an implementation issue that
    should close on merge is missing. Do not require a closing reference for standalone PRs or when
    the target branch and workflow intentionally use a non-closing issue link.
-   Recover a confirmed conflict with the default target via `rebase-default-branch`; a conflict
-   only with another queued PR is not one. Monitor a still-queued head in step 9. If recovery
-   needs a push while auto-merge is armed, report the blocker. Approval covers intent-preserving
-   recovery, not a changed target or materially changed intent. Restart all gates on the published
-   head; if recovery cannot advance it, report the blocker instead of looping.
+   For an existing queue/auto-merge request, use step 9 without rewriting its head; report a
+   blocker if recovery needs a push while auto-merge is armed. Otherwise recover a confirmed
+   conflict with the default target via `rebase-default-branch`; a conflict only with another
+   queued PR is not one. Do not carry approval to a changed target or materially changed intent.
+   Restart all gates on the published head; if recovery cannot advance it, report the blocker.
 4. Run `pr-check check` for the same PR and head. Stop for failed/cancelled required checks or a
    waiting blocker. If CI is pending, use `pr-check watch` without another approval, then repeat
    this check on fresh head/results. Do not enable GitHub auto-merge unless the user explicitly asks.
@@ -48,8 +48,7 @@ design or behavior changes. Queue acceptance is not completion.
      the exact grammar on the comment's first non-whitespace line. Require `viewerDidAuthor: true`
      and matching `author.login`, unless repository guidance names another exact trusted producer.
      Query missing provenance via GraphQL; text, write access, or author association is not proof.
-   - Use only a Code Review marker for this PR whose recorded head SHA equals the current
-     `headRefOid` and whose verdict is `lgtm`.
+   - Use the latest trusted verdict for this PR and current `headRefOid`; it must be `lgtm`.
    - If the PR head changed after the latest clean review, run `pr-self-review` and `pr-review`
      again before merging.
    - For a standalone merge outside `pr-workflow`, follow repository-required review instead of
@@ -58,10 +57,10 @@ design or behavior changes. Queue acceptance is not completion.
    inspect the allowed strategies with
    `gh repo view --json mergeCommitAllowed,rebaseMergeAllowed,squashMergeAllowed` and prefer squash
    when it is allowed.
-8. Immediately before submitting, refresh the PR and queue state, `pr-check check`, and
-   `pr-address-review inspect`. Return to step 3 for terminal state, head change, conflict, or
-   removal since the last read. Do not write on changed base or closing scope, failed/cancelled
-   required checks, missing approvals, or blocking feedback. For pending PR-head CI, use step 4.
+8. Immediately before submitting, refresh PR/queue state and the gates in steps 4–6. Return to step 3
+   for terminal state, head change, conflict, or removal since the last read. Do not write on
+   changed base or closing scope, failed/cancelled required checks, missing approvals, or blocking
+   feedback. For pending PR-head CI, use step 4.
 
    - Already queued or awaiting auto-merge: monitor in step 9 without resubmitting.
    - Queue required: check eligibility for entry, not the merge-group checks that run only after
@@ -79,14 +78,15 @@ design or behavior changes. Queue acceptance is not completion.
    which protection will be bypassed.
 9. Monitor until GitHub reports `state: MERGED`, then verify `mergedAt` and `mergeCommit`. Neither
    CLI success, green head checks, nor a queue entry proves completion. Use bounded event waits
-   or paced reads. Refresh PR and queue state on attach/reconnect, events, and interval expiry:
-   a queue removal need not emit a PR event. An idle interval is not a deadline; keep waiting
-   with progress updates while still queued or awaiting auto-merge.
-   Recheck affected gates on change. If the request disappears while still open, return to step 3
-   for the same removal check used on resume. After verified recovery, submit once via step 8
-   and continue monitoring. Report a genuine blocker, closure without merge, cancellation, or an
-   overall wait limit as such. If a different head or base merged while waiting, report the actual
-   merge without crediting the reviewed delivery or cleaning up its branch.
+   or paced reads. On attach/reconnect, read PR and queue state and inspect the active head's CI,
+   feedback, and applicable review (steps 4–6) before waiting. Refresh those inputs on events
+   and interval expiry: a removal or new feedback need not emit a PR state event. Report blockers
+   and the actual scheduling state; do not dequeue or disable auto-merge.
+   An idle interval is not a deadline; keep waiting with progress updates while the request is active.
+   If it disappears while still open, return to step 3 for the same removal check used on resume.
+   After verified recovery, submit once via step 8 and continue monitoring. Report closure without
+   merge, cancellation, or an overall wait limit as such. If the merged head or base does not
+   match the verified attempt, report the actual merge without crediting delivery or cleaning up.
 10. Only after confirmed merge, use `sync-default-branch` for a default-branch target. For another
     target, do not switch branches implicitly. Defer branch cleanup until confirmed merge; skip it
     if it would delete newer work or disturb another checkout. Report the merge commit and target.
