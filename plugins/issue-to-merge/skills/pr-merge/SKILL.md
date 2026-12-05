@@ -61,6 +61,7 @@ design or behavior changes. Queue acceptance is not completion.
    step 3; pending PR-head CI returns to step 4. Stop for a changed base or closing scope,
    failed/cancelled required checks, missing approvals, or blocking feedback. Do not undo a
    newer manual removal or auto-merge cancellation.
+
    - Already queued or awaiting auto-merge: monitor in step 9 without resubmitting.
    - Queue required: check eligibility for entry, not the merge-group checks that run only after
      entry. Use GraphQL `enqueuePullRequest` with the PR node ID and the reviewed SHA as
@@ -68,6 +69,7 @@ design or behavior changes. Queue acceptance is not completion.
      strategy to the queue and do not pass `--delete-branch` when enqueueing.
    - Direct merge: require proven merge readiness and use the chosen strategy and reviewed head, e.g.
      `gh pr merge <pr-number> --squash --match-head-commit "${HEAD_OID:?}"`.
+
    On an error or uncertain response, re-read before retrying: monitor an accepted request,
    handle a confirmed conflict in step 3, or report an unexplained failure without resubmitting.
    Do not use `--admin` unless the user explicitly requests bypassing protections and understands
