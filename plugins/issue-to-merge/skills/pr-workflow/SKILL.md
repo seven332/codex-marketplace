@@ -161,8 +161,10 @@ people, bots, and GitHub Apps; automated feedback does not always affect `review
 diagnose actionable current-PR failures and route them to the authorized repair path below.
 Handle failures before waiting on other checks.
 
-- For pending CI, use `pr-check watch` by default unless the user asked not to wait. After waiting,
-  repeat this stage on fresh state; restart at step 8 if the head changed.
+- When only CI is pending, stop if the user asked not to wait. With merge approval, hand off
+  to `pr-merge`: it watches PR/queue changes while waiting for CI and rechecks all gates. Resume
+  step 11 with its result. Without merge approval, use `pr-check watch` and repeat this stage
+  (step 8 for a new head).
 - For an explicitly authorized mechanical lint or format fix, use `pr-check fix`, then return to
   step 8 for the new head.
 - For type, test, build, or product failures, determine whether code, tests or fixtures,
@@ -180,18 +182,18 @@ green required PR-head checks, no blocking feedback, and readiness for direct me
 
 ### 11. Finish At Merge Readiness Or Merge
 
-Report the PR as ready with its reviewed head SHA and remaining unverified areas. If the original
-user request explicitly authorized merging, use `pr-merge` and continue until confirmed `MERGED`,
-including routine conflict recovery and re-enqueueing after fresh current-head gates. A queued PR
-is not completed delivery. Otherwise stop at readiness and wait for a separate merge request.
+Without explicit merge approval, report readiness, the reviewed head SHA, and any unverified areas;
+stop there. With approval, use the `pr-merge` result from step 10 or run it now. Its monitor owns
+routine conflict recovery and re-enqueueing after fresh current-head gates. A queued PR is not
+completed delivery.
 
 For a child issue, also report the delivery parent, completed and remaining materialized siblings,
 blocked dependencies, and any planned slices not yet materialized. A single `pr-workflow` invocation
 never starts the next child PR automatically. Use `pr-workflow-loop` only after an explicit request
 for repeated merge-authorized iterations.
 
-Continue only when `pr-merge` confirms the reviewed head merged into the intended base; it owns
-any post-merge branch sync. On a blocker or mismatch, report it without advancing delivery.
+Continue only after `pr-merge` verifies delivery, including the intended issue-closing scope.
+It owns post-merge sync. On a blocker or mismatch, report it without advancing delivery.
 Confirm the implementation issue and parent relationship. Update an open parent's progress block
 and Plan state in place. Leave a closed parent untouched and report any completion mismatch.
 A child workflow never closes its delivery parent; return parent state to the owning loop for

@@ -20,8 +20,8 @@ design or behavior changes. Queue acceptance is not completion.
    ```bash
    gh pr view <pr-number> --json id,number,url,state,mergedAt,mergeCommit,isDraft,reviewDecision,mergeable,mergeStateStatus,headRefOid,headRefName,baseRefName,closingIssuesReferences,comments
    ```
-   If already `MERGED`, go to step 9; stop if closed without merging. Keep the authorized base,
-   closing scope, and reviewed head for each attempt. Read queue policy (`isMergeQueueEnabled`),
+   If already `MERGED`, go to step 9; stop if closed without merging. Keep the reviewed head,
+   authorized base, and intended closing issue IDs together. Read queue policy (`isMergeQueueEnabled`),
    membership (`mergeQueueEntry`), and auto-merge via GraphQL. Use `autoMergeRequest(includeStack: true)`
    on hosts with stack support and `autoMergeRequest` on hosts without it; a failed read is not
    proof that no request is active. On resume or retry without an active request, check the timeline
@@ -80,15 +80,17 @@ design or behavior changes. Queue acceptance is not completion.
 9. Monitor until GitHub reports `state: MERGED`, then verify `mergedAt` and `mergeCommit`. Neither
    CLI success, green head checks, nor a queue entry proves completion. Use bounded event waits
    or paced reads. On attach/reconnect and after each event or interval, read PR and queue state
-   first. For an active request, take a `pr-check check` snapshot and inspect feedback and review
+   first. Compare `closingIssuesReferences` by issue ID with the intended set, even on the same head.
+   For an active request, take a `pr-check check` snapshot and inspect feedback and review
    (steps 5–6). Pending CI stays in this monitor; do not enter a checks-only watch. While the
-   request is active, keep inspection read-only. Report any unmet review or needed repair with
-   the scheduling state; do not publish fixes, dequeue, or disable auto-merge.
+   request is active, report scope drift or unmet gates with the scheduling state. Keep it
+   read-only: do not publish fixes, dequeue, or disable auto-merge.
    An idle interval is not a deadline; keep waiting with progress updates while the request is active.
    If it disappears while still open, return to step 3 for the same removal check used on resume.
    After verified recovery, submit once via step 8 and continue monitoring. Report closure without
-   merge, cancellation, or an overall wait limit as such. If the merged head or base does not
-   match the verified attempt, report the actual merge without crediting delivery or cleaning up.
+   merge, cancellation, or an overall wait limit as such. Credit delivery and clean up only if
+   the merged head, base, and closing scope match the verified attempt. Otherwise report the
+   actual merge and discrepancy; do not change issues to compensate.
 10. After confirmed merge, use `sync-default-branch` only when the local default branch tracks
     the base repository and default ref that received the merge. Otherwise leave the checkout
     unchanged and report the skipped sync. Skip branch cleanup if it would delete newer work or

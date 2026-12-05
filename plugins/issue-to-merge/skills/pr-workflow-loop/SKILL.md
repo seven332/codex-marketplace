@@ -71,8 +71,8 @@ receipts under `<codex-work>/state/issue-to-merge/`. Do not use operating-system
    implementation issue, not its delivery parent.
 5. Fix recoverable in-scope problems inside the same iteration and repeat the current-head review
    loop. Stop when the workflow needs a material human decision or cannot merge the current PR.
-6. Advance only after `pr-workflow` verifies that the reviewed head merged into the intended
-   base. A queued request or mismatched merge does not complete the iteration. Leave post-merge
+6. Advance only on `pr-workflow`'s verified delivery result. A queued request or a merge with
+   the wrong head, base, or issue-closing scope does not complete the iteration. Leave post-merge
    branch sync to `pr-merge`.
    - Re-fetch the implementation issue and confirm its acceptance criteria, parent, dependencies,
      `state`, and `stateReason`;
