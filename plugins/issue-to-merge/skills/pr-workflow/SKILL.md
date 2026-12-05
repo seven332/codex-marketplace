@@ -62,9 +62,9 @@ work before an independent requirement and reuse this checkout without adding a 
 - When durable state cannot prove that a review or check completed for the current head, rerun that
   stage instead of assuming it passed.
 
-For a matching open PR, check queue membership and auto-merge on resume and before publishing any
-fix. If either is active, do not push or cancel it. With merge approval, hand off to `pr-merge`;
-without it, report the current state and any blockers without changing the request.
+For a matching open PR, use `pr-merge`'s scheduling check on resume and before publishing any fix.
+If the PR is queued or covered by auto-merge, do not push or cancel it. With merge approval,
+hand off to `pr-merge`; without it, report the current state and any blockers.
 
 ### 2. Select An Implementation Issue Or Planning Parent
 

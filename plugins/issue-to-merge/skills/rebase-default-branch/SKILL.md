@@ -10,25 +10,23 @@ description: Rebase the current feature branch onto the latest repository defaul
 1. Check the current branch and working tree with `git status --short --branch`. For a pushed
    branch, verify a single push destination/ref and record its live tip. Stop if that tip is
    not in local history. For PR recovery, require the intended PR branch checked out and both
-   tips equal to its published `headRefOid`. Do not rewrite a queued head (return it to the caller
-   to monitor), or one with auto-merge armed (report the blocker; do not disable it).
+   tips equal to its published `headRefOid`. Use `pr-merge`'s scheduling check: return a queued head
+   to the caller to monitor; if auto-merge covers the PR, report the blocker instead of rewriting it.
 2. Refuse to rebase when uncommitted changes are present. Ask how the user wants to handle them;
    do not stash or discard automatically.
-3. Detect the default branch:
+3. Resolve the fetch source independently of the head's push destination:
+   - For PR recovery, use the PR's base repository and require `baseRefName` to equal that
+     repository's default branch. Use a matching fetch remote or its verified clone URL and
+     record `baseRefOid` as `BASE_OID`. A local default branch tracking a fork is not the PR base.
+   - For a standalone rebase, resolve the repository's default branch and its configured upstream;
+     record the live tip of that exact remote ref with `git ls-remote`. Do not guess missing values.
+4. Stop on the default branch. Fetch the exact default ref from the verified source; proceed only
+   when the fetched commit matches the recorded tip. On a mismatch, refresh the base evidence.
    ```bash
-   DEFAULT_BRANCH=$(gh repo view --json defaultBranchRef --jq '.defaultBranchRef.name')
+   git fetch --no-tags --no-recurse-submodules --refmap= "${BASE_SOURCE:?}" "refs/heads/${DEFAULT_BRANCH:?}" &&
+     test "$(git rev-parse --verify 'FETCH_HEAD^{commit}')" = "${BASE_OID:?}"
    ```
-   Stop if detection fails or returns an empty value. Do not guess a branch name.
-4. Stop if the current branch is the default branch. Resolve the default branch's configured
-   upstream and remote instead of assuming the remote is named `origin`:
-   ```bash
-   DEFAULT_UPSTREAM=$(git rev-parse --abbrev-ref "$DEFAULT_BRANCH@{upstream}" 2>/dev/null)
-   DEFAULT_REMOTE=$(git config --get "branch.$DEFAULT_BRANCH.remote")
-   ```
-   Stop if either value is empty. For PR recovery, verify this upstream is the PR's actual base
-   repository and default ref, not a same-named branch in a fork. Do not use a default-branch
-   rebase to repair a non-default target. Fetch the verified remote with `git fetch "$DEFAULT_REMOTE"`.
-5. Rebase only the checked-out branch with `git -c rebase.updateRefs=false rebase "$DEFAULT_UPSTREAM"`.
+5. Rebase only the checked-out feature branch with `git -c rebase.updateRefs=false rebase "${BASE_OID:?}"`.
 6. For each conflict:
    - understand the intended behavior on both sides;
    - follow the

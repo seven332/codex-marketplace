@@ -18,11 +18,13 @@ design or behavior changes. Queue acceptance is not completion.
 2. Identify the PR from an explicit number or URL, or from the current branch.
 3. Read current PR state:
    ```bash
-   gh pr view <pr-number> --json id,number,url,state,mergedAt,mergeCommit,isDraft,reviewDecision,mergeable,mergeStateStatus,headRefOid,headRefName,baseRefName,autoMergeRequest,closingIssuesReferences,comments
+   gh pr view <pr-number> --json id,number,url,state,mergedAt,mergeCommit,isDraft,reviewDecision,mergeable,mergeStateStatus,headRefOid,headRefName,baseRefName,closingIssuesReferences,comments
    ```
    If already `MERGED`, go to step 9; stop if closed without merging. Keep the authorized base,
-   closing scope, and reviewed head for each attempt. Query `isMergeQueueEnabled` and
-   `mergeQueueEntry` via GraphQL. On resume or retry without an active request, check the timeline
+   closing scope, and reviewed head for each attempt. Read queue policy (`isMergeQueueEnabled`),
+   membership (`mergeQueueEntry`), and auto-merge via GraphQL. Use `autoMergeRequest(includeStack: true)`
+   on hosts with stack support and `autoMergeRequest` on hosts without it; a failed read is not
+   proof that no request is active. On resume or retry without an active request, check the timeline
    and merge-group results for the last attempt under this approval before writing. Stop for manual
    cancellation, unexplained removal, or a failed group check that is still unresolved.
    Stop for a draft, requested changes, or an unidentified head. Recheck unknown mergeability
@@ -88,9 +90,10 @@ design or behavior changes. Queue acceptance is not completion.
    After verified recovery, submit once via step 8 and continue monitoring. Report closure without
    merge, cancellation, or an overall wait limit as such. If the merged head or base does not
    match the verified attempt, report the actual merge without crediting delivery or cleaning up.
-10. Only after confirmed merge, use `sync-default-branch` for a default-branch target. For another
-    target, do not switch branches implicitly. Defer branch cleanup until confirmed merge; skip it
-    if it would delete newer work or disturb another checkout. Report the merge commit and target.
+10. After confirmed merge, use `sync-default-branch` only when the local default branch tracks
+    the base repository and default ref that received the merge. Otherwise leave the checkout
+    unchanged and report the skipped sync. Skip branch cleanup if it would delete newer work or
+    disturb another checkout. Report the merge commit and target.
 
 Do not merge when readiness cannot be proven from current GitHub state.
 
