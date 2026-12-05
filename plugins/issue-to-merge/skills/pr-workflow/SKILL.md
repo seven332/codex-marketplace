@@ -62,6 +62,10 @@ work before an independent requirement and reuse this checkout without adding a 
 - When durable state cannot prove that a review or check completed for the current head, rerun that
   stage instead of assuming it passed.
 
+For a matching open PR, check queue membership and auto-merge on resume and before publishing any
+fix. If either is active, do not push or cancel it. With merge approval, hand off to `pr-merge`;
+without it, report the current state and any blockers without changing the request.
+
 ### 2. Select An Implementation Issue Or Planning Parent
 
 For new work, use `issue-select`. This workflow invocation authorizes the issue or sub-issue
@@ -171,10 +175,8 @@ Handle failures before waiting on other checks.
   intent-preserving rebase and same-branch lease push need no separate approval. Restart at step 8
   for the new head; never rebase a non-default target onto the default branch to fix a conflict.
 
-Repeat steps 8 through 10 until the same head has a clean self-review, an `lgtm` Code Review
-marker, green required PR-head checks, and no blocking feedback. Require readiness for the
-applicable path: direct merge or queue entry. An already queued PR still needs monitoring when
-merge is authorized.
+Repeat steps 8 through 10 until the same head has a clean self-review, a current `lgtm` verdict,
+green required PR-head checks, no blocking feedback, and readiness for direct merge or queue entry.
 
 ### 11. Finish At Merge Readiness Or Merge
 
@@ -188,12 +190,12 @@ blocked dependencies, and any planned slices not yet materialized. A single `pr-
 never starts the next child PR automatically. Use `pr-workflow-loop` only after an explicit request
 for repeated merge-authorized iterations.
 
-After `pr-merge` confirms the merge and handles any default-branch sync, confirm the implementation
-issue and parent relationship state. Maintain progress in the open parent's progress block and
-Plan state without appending per-PR progress comments. Read an already closed parent without modifying it
-and report any completion mismatch to the owning loop or user. A single child `pr-workflow` never closes its
-delivery parent. When a parent-bound `pr-workflow-loop` invoked this workflow, return the parent
-state to that loop so it can own the full completion gate and terminal parent closure.
+Continue only when `pr-merge` confirms the reviewed head merged into the intended base; it owns
+any post-merge branch sync. On a blocker or mismatch, report it without advancing delivery.
+Confirm the implementation issue and parent relationship. Update an open parent's progress block
+and Plan state in place. Leave a closed parent untouched and report any completion mismatch.
+A child workflow never closes its delivery parent; return parent state to the owning loop for
+its completion gate and closure.
 
 ## Related Skills
 

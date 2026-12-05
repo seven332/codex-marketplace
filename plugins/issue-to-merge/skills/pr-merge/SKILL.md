@@ -80,8 +80,9 @@ design or behavior changes. Queue acceptance is not completion.
    CLI success, green head checks, nor a queue entry proves completion. Use bounded event waits
    or paced reads. On attach/reconnect, read PR and queue state and inspect the active head's CI,
    feedback, and applicable review (steps 4–6) before waiting. Refresh those inputs on events
-   and interval expiry: a removal or new feedback need not emit a PR state event. Report blockers
-   and the actual scheduling state; do not dequeue or disable auto-merge.
+   and interval expiry: a removal or new feedback need not emit a PR state event. While the
+   request is active, keep inspection read-only. Report any unmet review or needed repair with
+   the scheduling state; do not publish fixes, dequeue, or disable auto-merge.
    An idle interval is not a deadline; keep waiting with progress updates while the request is active.
    If it disappears while still open, return to step 3 for the same removal check used on resume.
    After verified recovery, submit once via step 8 and continue monitoring. Report closure without
