@@ -80,9 +80,9 @@ design or behavior changes. Queue acceptance is not completion.
    which protection will be bypassed.
 9. Monitor until GitHub reports `state: MERGED`, then verify `mergedAt` and `mergeCommit`. Neither
    CLI success, green head checks, nor a queue entry proves completion. Use bounded event waits
-   or paced reads. On attach/reconnect, read PR and queue state and inspect the active head's CI,
-   feedback, and applicable review (steps 4–6) before waiting. Refresh those inputs on events
-   and interval expiry: a removal or new feedback need not emit a PR state event. While the
+   or paced reads. On attach/reconnect and after each event or interval, read PR and queue state
+   first. For an active request, take a `pr-check check` snapshot and inspect feedback and review
+   (steps 5–6). Pending CI stays in this monitor; do not enter a checks-only watch. While the
    request is active, keep inspection read-only. Report any unmet review or needed repair with
    the scheduling state; do not publish fixes, dequeue, or disable auto-merge.
    An idle interval is not a deadline; keep waiting with progress updates while the request is active.
