@@ -162,9 +162,8 @@ diagnose actionable current-PR failures and route them to the authorized repair 
 Handle failures before waiting on other checks.
 
 - When only CI is pending, stop if the user asked not to wait. With merge approval, hand off
-  to `pr-merge`: it watches PR/queue changes while waiting for CI and rechecks all gates. Resume
-  step 11 with its result. Without merge approval, use `pr-check watch` and repeat this stage
-  (step 8 for a new head).
+  to `pr-merge` and handle its result in step 11. Otherwise use `pr-check watch` and repeat
+  this stage (step 8 for a new head).
 - For an explicitly authorized mechanical lint or format fix, use `pr-check fix`, then return to
   step 8 for the new head.
 - For type, test, build, or product failures, determine whether code, tests or fixtures,
@@ -183,9 +182,10 @@ green required PR-head checks, no blocking feedback, and readiness for direct me
 ### 11. Finish At Merge Readiness Or Merge
 
 Without explicit merge approval, report readiness, the reviewed head SHA, and any unverified areas;
-stop there. With approval, use the `pr-merge` result from step 10 or run it now. Its monitor owns
-routine conflict recovery and re-enqueueing after fresh current-head gates. A queued PR is not
-completed delivery.
+stop there. With approval, use the `pr-merge` result from step 10 or run it now. If it reports
+failing CI or actionable feedback, recheck the PR. Return to step 10 for a repairable in-scope
+finding only if it is still open and unscheduled with the authorized base and closing scope
+(step 8 if the head changed). A queued PR or unchanged rejection is not a reason to resubmit.
 
 For a child issue, also report the delivery parent, completed and remaining materialized siblings,
 blocked dependencies, and any planned slices not yet materialized. A single `pr-workflow` invocation
