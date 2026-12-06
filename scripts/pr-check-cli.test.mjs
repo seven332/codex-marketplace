@@ -13,13 +13,6 @@ const skill = new URL("../plugins/issue-to-merge/skills/pr-check/SKILL.md", impo
 test("documented CI snapshot exposes cancellation and partial coverage without waiting", {
   skip: process.platform === "win32" && "fixture uses a Unix-domain socket"
 }, async (t) => {
-  try {
-    await exec("gh", ["--version"]);
-  } catch (error) {
-    if (error.code !== "ENOENT" || process.env.CI) throw error;
-    return t.skip("GitHub CLI is not installed");
-  }
-
   // Exercise a private directory longer than a Unix socket address, even with a short TMPDIR.
   const dir = await mkdtemp(join(tmpdir(), `pr-check-${"x".repeat(108)}`));
   const originalCwd = process.cwd();
@@ -39,7 +32,7 @@ test("documented CI snapshot exposes cancellation and partial coverage without w
   const env = {
     PATH: process.env.PATH, HOME: dir, GH_CONFIG_DIR: dir, XDG_CACHE_HOME: dir,
     GH_HOST: "github.com", GH_REPO: "fixture/project", GH_TOKEN: "fixture-only",
-    GH_NO_UPDATE_NOTIFIER: "1", GH_PROMPT_DISABLED: "1", GH_PAGER: "cat",
+    GH_TELEMETRY: "false", GH_NO_UPDATE_NOTIFIER: "1", GH_PROMPT_DISABLED: "1", GH_PAGER: "cat",
     HTTPS_PROXY: "http://127.0.0.1:1", HTTP_PROXY: "http://127.0.0.1:1"
   };
   const check = (name, status, conclusion, isRequired) => ({
@@ -98,6 +91,7 @@ test("documented CI snapshot exposes cancellation and partial coverage without w
       try {
         output = (await exec(bin, args, { env, cwd: dir, timeout: 5000 })).stdout;
       } catch (error) {
+        if (error.code === "ENOENT" && !process.env.CI) return t.skip("GitHub CLI is not installed");
         // Some versions signal pending/failed checks with a nonzero exit but still return rows.
         if (error.stdout?.trim().startsWith("[")) output = error.stdout;
         else if (!expected.length && /no (?:required )?checks reported/i.test(error.stderr)) output = "[]";
