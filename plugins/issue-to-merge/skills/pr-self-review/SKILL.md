@@ -12,7 +12,8 @@ Review the submitted PR, not an unpushed local approximation of it.
 1. Identify the PR from an explicit number or URL, or from the current branch. Read its
    `number`, `url`, `headRefName`, `headRefOid`, and `baseRefName`.
 2. Require a clean working tree and confirm that the current branch matches `headRefName` before
-   making fixes. Stop when unrelated changes are present or the PR branch cannot be updated safely.
+   making fixes. Apply the [PR lifecycle](../../references/pr-lifecycle.md): if repair is not
+   permitted, report findings without editing or publishing. Preserve unrelated changes.
 3. Read the submitted diff and repository-specific review guidance. Record the starting
    `headRefOid`. Before directly changing repository files, follow the
    [filesystem-tool rules](../../references/repository-work-files.md#filesystem-tools). Review
@@ -22,11 +23,13 @@ Review the submitted PR, not an unpushed local approximation of it.
 4. Treat the following six passes as one full loop. Run each pass as a separate focused inspection
    in order and track whether it found an issue:
    1. Check scope and approach fit: whether the PR follows its scope and any approved plan, and
-      uses the best clear in-scope approach rather than the smallest patch.
+      uses the best clear in-scope approach rather than the smallest patch. When the history shows
+      repeated fixes to one behavior, trace the decision across its callers and fix the shared cause.
    2. Check correctness and edge cases: logic, data flow, boundary inputs, error paths,
       compatibility, and user-visible behavior.
    3. Check tests and documentation: meaningful coverage, validation commands, docs, and missing
-      regression tests.
+      regression tests. For stateful workflows, exercise transitions and overlapping conditions;
+      distinguish structural validation from evidence that the workflow makes the right decision.
    4. Check concurrency, timing, and performance: transient failures, races, deadlocks, active
       sleeps, artificial delays, flaky tests, and avoidable regressions.
    5. Check resource, IO, and security risks: leaks, cleanup, file/network/database effects, path

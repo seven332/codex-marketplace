@@ -33,7 +33,9 @@ never mix unrelated earlier commits or stashed changes into an independent requi
    PR as the normal create case.
    - If on the intended target branch with local changes, create a feature branch named
      `<type>/<short-description>` before committing.
-   - If the branch has an open PR, update that PR.
+   - If the branch has an open PR, update it only on the writable path of the
+     [PR lifecycle](../../references/pr-lifecycle.md). Recheck immediately before pushing the head
+     or editing its body; report a scheduled or unverified request instead of modifying it.
    - If the branch belongs to a closed or merged PR, stop and ask whether to reopen it or create a
      new branch. Do not silently reuse completed PR state.
 4. Confirm that the validation required by repository guidance passed for the exact current
@@ -89,4 +91,4 @@ never mix unrelated earlier commits or stashed changes into an independent requi
 
 - Use `issue-implement` to produce and validate the local changes before submission.
 - Use `pr-self-review` after the submitted PR reflects the latest local changes.
-- Use `pr-merge` only after all review and readiness checks are complete.
+- After explicit merge approval, `pr-merge` owns the final gates and monitoring.

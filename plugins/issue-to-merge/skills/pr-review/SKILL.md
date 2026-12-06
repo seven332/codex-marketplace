@@ -58,7 +58,9 @@ description: Review the current head of a GitHub pull request with the code-qual
    ```
 7. Inspect existing PR comments before posting. If the same head already has an identical current
    verdict and no new evidence exists, report the existing review instead of posting a duplicate.
-   Otherwise create a unique Markdown file under
+   Before posting a new verdict, recheck the head and the [PR lifecycle](../../references/pr-lifecycle.md).
+   If writing is not permitted, report the review locally. If the SHA changed, review the new head
+   instead of posting the old verdict. Otherwise create a unique Markdown file under
    `<codex-work>/tmp/issue-to-merge/pr-review/` according to the contract's filesystem-tool rules,
    and use its resolved path as `PR_REVIEW_FILE`. Post it with
    `gh pr comment <pr-number> --body-file "$PR_REVIEW_FILE"`. Remove that command file after a

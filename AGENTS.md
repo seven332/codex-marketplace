@@ -7,13 +7,12 @@ This repository is a Codex plugin marketplace. Marketplace metadata lives in
 `plugins/<plugin-name>/`, and each plugin must include
 `plugins/<plugin-name>/.codex-plugin/plugin.json`. Plugin skills belong in
 `plugins/<plugin-name>/skills/<skill-name>/SKILL.md`. JSON Schemas live in
-`schemas/`. Validation tooling is in `scripts/`, currently
-`scripts/validate-marketplace.mjs` and `scripts/validate-marketplace.test.mjs`.
+`schemas/`. The marketplace validator and repository tests live in `scripts/`.
 
 ## Build, Test, and Development Commands
 
 - `npm run validate` - validates marketplace entries, plugin manifests, plugin paths, and skill files.
-- `npm test` - runs validator regression tests, then runs marketplace validation.
+- `npm test` - runs validator regressions, the isolated GitHub CLI snapshot test, and marketplace validation.
 - `python3 /Users/liangyou/.codex/skills/.system/plugin-creator/scripts/validate_plugin.py plugins/<plugin-name>` - validates an individual plugin against Codex plugin manifest rules.
 
 Run validation before opening or updating a pull request.
@@ -28,9 +27,9 @@ English.
 
 ## Testing Guidelines
 
-There is no application runtime test suite yet. Treat validation as the required test surface:
-`npm test` for validator regression coverage and marketplace validation. Also run
-`validate_plugin.py` for every plugin changed when the change should satisfy the stricter
+Run `npm test` for validator coverage and the documented CI snapshot commands. The CLI test uses
+a local fixture and requires `gh` on Linux/macOS CI. It does not exercise a live merge queue.
+Also run `validate_plugin.py` for every plugin changed when the change should satisfy the stricter
 plugin-creator contract. When editing a skill, read it as rendered Markdown and check for broken
 code fences, stale paths, and project-specific assumptions that should not apply globally.
 

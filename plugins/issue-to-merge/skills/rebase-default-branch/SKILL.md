@@ -10,9 +10,9 @@ description: Rebase the current feature branch onto the latest repository defaul
 1. Check the current branch and working tree with `git status --short --branch`. For a pushed
    branch, resolve one effective `PUSH_URL` (`git remote get-url --push --all <remote>`) and
    destination ref. Record the ref's live tip there; stop unless it is in local history.
-   For PR recovery, require that endpoint and ref to match the PR's head repository and branch,
-   with the head branch checked out and both tips at `headRefOid`. Use `pr-merge`'s scheduling
-   check; do not rewrite a queued or auto-merge-covered head.
+   For a PR branch, apply the [PR lifecycle](../../references/pr-lifecycle.md); do not rewrite
+   a scheduled head. For conflict recovery require the checked-out branch and push destination
+   to match the PR's head repository/ref, with both tips at `headRefOid`.
 2. Refuse to rebase when uncommitted changes are present. Ask how the user wants to handle them;
    do not stash or discard automatically.
 3. Resolve `BASE_SOURCE`, the full `BASE_REF`, and its `BASE_OID` independently of the push destination:
@@ -38,10 +38,9 @@ description: Rebase the current feature branch onto the latest repository defaul
 7. Compare the feature diff before and after rebase relative to each base, and run relevant
    validation. Stop before publishing a material behavior, design, or scope change, regardless
    of diff size or which skill called this one.
-8. If already pushed, update only that branch. Before a PR recovery push, recheck that the PR is
-   open with the same base and head repository/ref, no active queue/auto-merge request, and no
-   newer manual removal or cancellation. Push the validated OID with the original remote tip
-   as the lease, without publishing tags or submodule commits:
+8. If already pushed, update only that branch. For a PR branch, recheck its lifecycle and the
+   original base and head identities immediately before publication. Push the validated OID with
+   the original remote tip as the lease, without publishing tags or submodule commits:
    ```bash
    ref="refs/heads/${HEAD_REF:?}"
    git push --no-follow-tags --recurse-submodules=check --force-with-lease="$ref:${OLD_HEAD:?}" \
