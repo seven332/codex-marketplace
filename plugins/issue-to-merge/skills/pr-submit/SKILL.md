@@ -70,16 +70,18 @@ never mix unrelated earlier commits or stashed changes into an independent requi
      only when its summary, scope, issue link, or validation record is materially stale. Submit an
      updated body with `gh pr edit <pr-url> --body-file "$PR_BODY_FILE"`.
    - For a new PR, use the repository's title convention or a concise Conventional Commit title.
-     Set `HEAD_SELECTOR` to the pushed branch (owner-qualified for a fork). Retain the returned URL:
-     ```bash
-     gh pr create --repo "$BASE_REPO" --base "$TARGET_BRANCH" --head "$HEAD_SELECTOR" --title "<title>" --body-file "$PR_BODY_FILE"
-     ```
+     On the verified host, [create the PR](https://docs.github.com/en/rest/pulls/pulls#create-a-pull-request)
+     with `POST /repos/<base-owner>/<base-repo>/pulls`: send the target branch as `base`, the
+     chosen `title`, and the contents of `PR_BODY_FILE` as `body`. Use the pushed branch as
+     `head` for the same repository. For a fork, send `head=owner:branch` and its repository
+     name as `head_repo`. Retain the returned `html_url`.
+   If a create response is lost, repeat the lookup in step 3 before retrying.
    If `PR_BODY_FILE` was created, remove it after a successful create or update, or when a failed
    attempt is no longer being retried.
-   Never create a duplicate PR for the same branch.
-8. Fetch the submitted PR state:
+8. At the returned URL, verify the base and head repositories and branches, and that the head
+   SHA matches the submitted commit:
    ```bash
-   gh pr view <pr-url> --json number,url,headRefOid,baseRefName,headRefName,closingIssuesReferences
+   gh pr view <pr-url> --json number,url,baseRefName,headRepositoryOwner,headRepository,headRefName,headRefOid,closingIssuesReferences
    ```
    Return the PR number, URL, current `headRefOid`, linked implementation issue, and delivery parent
    when present. State whether the operation created a PR, updated one with a new commit, or only
