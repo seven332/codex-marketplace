@@ -56,8 +56,9 @@ description: Review the current head of a GitHub pull request with the code-qual
    ### Verdict
    <LGTM / Changes Requested / Needs Discussion>
    ```
-7. Inspect existing PR comments before posting. If the same head already has an identical current
-   verdict and no new evidence exists, report the existing review instead of posting a duplicate.
+7. Find the newest trusted Code Review marker for this PR and exact head, paginating newest
+   first as needed. Its verdict is current, even if an older marker says `lgtm`. If it matches
+   this review and there is no new evidence, report it without posting a duplicate.
    Before posting a new verdict, recheck the head and the [PR lifecycle](../../references/pr-lifecycle.md).
    If writing is not permitted, report the review locally. If the SHA changed, review the new head
    instead of posting the old verdict. Otherwise create a unique Markdown file under

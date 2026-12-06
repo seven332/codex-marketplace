@@ -147,7 +147,7 @@ new submitted head. Continue only after a full clean loop on an unchanged `headR
 
 ### 9. Post The Current-Head Review
 
-Use `pr-review`. Require an `lgtm` marker for the current `headRefOid`. For `changes-requested` or
+Run [`pr-review`](../pr-review/SKILL.md) and require its current verdict to be `lgtm`. For `changes-requested` or
 `needs-discussion`, return to self-review to address actionable current-PR findings; after any fix,
 validate and submit it, then repeat both review stages. A standalone `pr-review` remains a
 head-specific inspection, not the repair owner.

@@ -42,10 +42,9 @@ repair, recovery, waiting, or submission. Return the reason and head when the ca
    changes, missing required approvals, and unverified gates do not pass. An optional result
    is not a required gate, but a verified in-scope defect still needs repair. Return findings
    to the active workflow; standalone merge reports them without publishing fixes.
-3. In `pr-workflow`, require clean self-review and the latest trusted `lgtm` for this PR and head
-   under [the Code Review marker rules](../pr-review/SKILL.md). Return a new or unreviewed head
-   to the workflow for `pr-self-review` and `pr-review` before admission. Standalone merge uses
-   repository-required review, not an invented Codex verdict.
+3. In `pr-workflow`, require clean self-review and a [current Code Review verdict](../pr-review/SKILL.md)
+   of `lgtm`. Return a new or unreviewed head to the workflow for `pr-self-review` and `pr-review`
+   before admission. Standalone merge uses repository-required review, not an invented Codex verdict.
 4. For a confirmed conflict with the **default target**, use `rebase-default-branch` on a clean
    matching checkout. Never rebase a non-default target or a queue-neighbour conflict onto the
    default branch. Stop before publishing a material or ambiguous resolution; otherwise validate,
