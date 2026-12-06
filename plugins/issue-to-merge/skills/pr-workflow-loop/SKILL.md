@@ -71,10 +71,10 @@ receipts under `<codex-work>/state/issue-to-merge/`. Do not use operating-system
    implementation issue, not its delivery parent.
 5. Fix recoverable in-scope problems inside the same iteration and repeat the current-head review
    loop. Stop when the workflow needs a material human decision or cannot merge the current PR.
-6. After each successful merge:
-   - use `sync-default-branch`;
-   - verify the PR merged, then re-fetch the implementation issue and confirm its acceptance
-     criteria, parent, dependencies, `state`, and `stateReason`;
+6. Advance only when `pr-workflow` returns **delivered** for this implementation issue. Do not
+   infer success from the queue, merge the PR again, or repeat the owner's branch sync.
+   - Re-fetch the implementation issue and confirm its acceptance criteria, parent, dependencies,
+     `state`, and `stateReason`;
    - when the iteration's recorded closing semantics say the merged PR completes that exact
      implementation issue but it remains open, recheck the target branch, closing reference, and
      acceptance criteria. While it is still open, prepare and verify the agent-close attempt and

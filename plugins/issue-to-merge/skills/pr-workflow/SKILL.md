@@ -62,6 +62,11 @@ work before an independent requirement and reuse this checkout without adding a 
 - When durable state cannot prove that a review or check completed for the current head, rerun that
   stage instead of assuming it passed.
 
+For an existing PR, apply the [PR lifecycle](../../references/pr-lifecycle.md) before choosing
+a stage. Only an open, unscheduled PR may enter repair or a review that writes. Hand an active
+request to `pr-merge` with merge approval; otherwise report it read-only. On resume after a
+merge, verify the original attempt before recording delivery; never restart it as new work.
+
 ### 2. Select An Implementation Issue Or Planning Parent
 
 For new work, use `issue-select`. This workflow invocation authorizes the issue or sub-issue
@@ -142,56 +147,50 @@ new submitted head. Continue only after a full clean loop on an unchanged `headR
 
 ### 9. Post The Current-Head Review
 
-Use `pr-review`. Require an `lgtm` marker for the current `headRefOid`. For `changes-requested` or
+Run [`pr-review`](../pr-review/SKILL.md) and require its current verdict to be `lgtm`. For `changes-requested` or
 `needs-discussion`, return to self-review to address actionable current-PR findings; after any fix,
 validate and submit it, then repeat both review stages. A standalone `pr-review` remains a
 head-specific inspection, not the repair owner.
 
-### 10. Check CI, Feedback, And Merge State
+### 10. Hand Off Or Report Readiness
 
-Run `pr-check` in read-only `check` mode against the reviewed head.
+With explicit merge approval, give the reviewed head, target, and intended closing issue IDs to
+`pr-merge`. It owns the wait, conflict recovery, admission, and delivery check. Honor an explicit
+no-wait instruction. Handle its result below; do not run a parallel CI watch or submit a second time.
 
-Also run `pr-address-review inspect` to scan top-level and inline feedback from
-people, bots, and GitHub Apps; automated feedback does not always affect `reviewDecision`.
-`pr-check check` and feedback inspection report findings without editing. In this active workflow,
-diagnose actionable current-PR failures and route them to the authorized repair path below.
-Handle failures before waiting on other checks.
+Without merge approval, use `pr-check check` and `pr-address-review inspect` on the reviewed head.
+If only CI is pending, use `pr-check watch` unless the user said not to wait, then refresh the PR.
+Report readiness only for a reviewed, eligible head with satisfied required checks, no unresolved
+in-scope defect or blocking feedback, and the intended closing scope. An informational optional
+failure is not a blocker; an optional check that exposes a real defect enters repair. **Stop at readiness.**
 
-- For pending CI, use `pr-check watch` by default unless the user asked not to wait. After waiting,
-  repeat this stage on fresh state; restart at step 8 if the head changed.
-- For an explicitly authorized mechanical lint or format fix, use `pr-check fix`, then return to
-  step 8 for the new head.
-- For type, test, build, or product failures, determine whether code, tests or fixtures,
-  documentation, verification inputs, or the environment caused the failure. Return to
-  implementation to fix the responsible in-scope artifact and rerun relevant validation; do not
-  weaken valid tests merely to pass. Submit the fix through `pr-submit` and restart at step 8.
-- For actionable human, bot, or GitHub App feedback, run `pr-address-review address`. If it changes
-  the PR head, restart at step 8; for reply-only work on the same head, repeat step 10.
-- When the PR branch must be updated from the default branch, including for merge conflicts, use
-  `rebase-default-branch`. This workflow invocation authorizes both the rebase and the
-  lease-protected update of that same pushed PR branch; do not ask for separate approval. Restart
-  at step 8 for the rebased head.
+Either path uses the same repair loop. Recheck lifecycle and scope before acting; never repair
+a scheduled PR, changed target, or unexpected issue scope. For an open, unscheduled PR:
 
-Repeat steps 8 through 10 until the same head has a clean self-review, an `lgtm` Code Review marker,
-green required checks, no blocking feedback, and a clean merge state.
+- Resolve in-scope CI failures in the responsible code, test, fixture, or verification input.
+  Use `pr-check fix` for authorized mechanical fixes. Do not weaken a valid test; report
+  environmental or human blockers rather than retrying them.
+- Use `pr-address-review address` for actionable human, bot, or App feedback. For reply-only
+  work, inspect again. Use `rebase-default-branch` for a confirmed default-target conflict
+  when preparing readiness without merge approval; do not rebase a non-default target onto it.
+- Validate and submit changes with `pr-submit`. Any changed head, including a recovered rebase,
+  returns to steps 8–9; for the same head, recheck the affected gates. Resume the same merge
+  attempt only when its blocker has actually changed.
 
-### 11. Finish At Merge Readiness Or Merge
+### 11. Record Verified Delivery
 
-Report the PR as ready with its reviewed head SHA and remaining unverified areas. If the original
-user request explicitly authorized merging, use `pr-merge`. Otherwise stop at readiness and wait
-for a separate merge request.
+Only a verified **delivered** result from `pr-merge` advances the issue. Readiness, queue entry,
+an armed auto-merge, or a closed/mismatched PR does not. Leave post-merge sync to `pr-merge`.
 
 For a child issue, also report the delivery parent, completed and remaining materialized siblings,
 blocked dependencies, and any planned slices not yet materialized. A single `pr-workflow` invocation
 never starts the next child PR automatically. Use `pr-workflow-loop` only after an explicit request
 for repeated merge-authorized iterations.
 
-After a completed merge, use `sync-default-branch`, confirm the implementation issue and parent
-relationship state, then maintain progress in the open parent's progress block and Plan state
-without appending per-PR progress comments. Read an already closed parent without modifying it
-and report any completion mismatch to the owning loop or user. A single child `pr-workflow` never closes its
-delivery parent. When a parent-bound `pr-workflow-loop` invoked this workflow, return the parent
-state to that loop so it can own the full completion gate and terminal parent closure.
+Confirm the implementation issue and parent relationship. Update an open parent's progress block
+and Plan state in place. Leave a closed parent untouched and report any completion mismatch.
+A child workflow never closes its delivery parent; return parent state to the owning loop for
+its completion gate and closure.
 
 ## Related Skills
 

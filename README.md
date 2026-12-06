@@ -17,6 +17,7 @@ Repo-local marketplace scaffold for Codex plugins.
 │   │   ├── references/
 │   │   │   ├── current-issue-state.md
 │   │   │   ├── current-workspace.md
+│   │   │   ├── pr-lifecycle.md
 │   │   │   └── repository-work-files.md
 │   │   └── skills/
 │   └── research-to-plan/
@@ -27,6 +28,7 @@ Repo-local marketplace scaffold for Codex plugins.
 │   ├── marketplace.schema.json
 │   └── plugin.schema.json
 └── scripts/
+    ├── pr-check-cli.test.mjs
     ├── validate-marketplace.mjs
     └── validate-marketplace.test.mjs
 ```
@@ -71,6 +73,10 @@ GitHub command payloads use `tmp/` and are removed after use.
 npm test
 ```
 
+The suite also runs the CI snapshot examples with a real `gh` against a local test server.
+This boundary test requires `gh` on Linux/macOS CI; it skips locally if `gh` is unavailable.
+It does not contact GitHub or exercise a live merge queue.
+
 For a quick schema and repository-structure check without regression tests, run:
 
 ```bash
@@ -105,5 +111,8 @@ same validation in GitHub Actions.
   through context-supported commit, push, or recoverable stash without adding worktrees. Actual
   permissions still apply; standalone sync requires an existing checkout, and read-only review
   does not gain publication authority.
-  Merge requests and active workflows wait for pending CI and recheck readiness afterward;
-  standalone status checks remain one-shot.
+  PR operations share a [lifecycle](plugins/issue-to-merge/references/pr-lifecycle.md):
+  scheduled PRs are observed, not rewritten. `pr-check` reports CI for the current head;
+  `pr-workflow` owns repairs; only an authorized `pr-merge` monitors through verified delivery.
+  A routine default-branch conflict can be rebased and reviewed again; a material change needs
+  human direction. Standalone status checks remain one-shot.
