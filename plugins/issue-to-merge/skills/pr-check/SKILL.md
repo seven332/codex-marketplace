@@ -7,16 +7,16 @@ description: Inspect a pull request's head, CI and merge state in one read-only 
 
 ## One Snapshot
 
-`check` is the default: return one read-only observation. Identify the PR and record its state,
-base and head SHA. Report draft, review requests/decision, conflict and merge state separately
-from CI. Note actionable-looking human, bot, or App feedback for `pr-address-review inspect`;
+`check` is the default: return one read-only observation. Resolve the PR URL and record its
+state, base and head SHA. Report draft, review requests/decision, conflict and merge state
+separately from CI. Note actionable-looking human, bot, or App feedback for `pr-address-review inspect`;
 a neutral review decision does not mean there is no feedback.
 
 Read reported check buckets, not the exit code alone:
 
 ```bash
-gh pr checks <pr-number> --required --json name,bucket,state,link
-gh pr checks <pr-number> --json name,bucket,state,link
+gh pr checks <pr-url> --required --json name,bucket,state,link
+gh pr checks <pr-url> --json name,bucket,state,link
 ```
 
 Reconcile these results with the PR's effective base-branch protection and active rulesets, the

@@ -9,8 +9,9 @@ import { promisify } from "node:util";
 
 const exec = promisify(execFile);
 const skill = new URL("../plugins/issue-to-merge/skills/pr-check/SKILL.md", import.meta.url);
+const prUrl = "https://github.com/upstream/project/pull/7";
 
-test("documented CI snapshot exposes cancellation and partial coverage without waiting", {
+test("documented CI snapshots return only the selected PR's reported checks without waiting", {
   skip: process.platform === "win32" && "fixture uses a Unix-domain socket"
 }, async (t) => {
   // Exercise a private directory longer than a Unix socket address, even with a short TMPDIR.
@@ -31,7 +32,7 @@ test("documented CI snapshot exposes cancellation and partial coverage without w
   await writeFile(join(dir, "config.yml"), `http_unix_socket: ${JSON.stringify(socket)}\n`);
   const env = {
     PATH: process.env.PATH, HOME: dir, GH_CONFIG_DIR: dir, XDG_CACHE_HOME: dir,
-    GH_HOST: "github.com", GH_REPO: "fixture/project", GH_TOKEN: "fixture-only",
+    GH_HOST: "github.com", GH_REPO: "fork/project", GH_TOKEN: "fixture-only", // same PR number as upstream
     GH_TELEMETRY: "false", GH_NO_UPDATE_NOTIFIER: "1", GH_PROMPT_DISABLED: "1", GH_PAGER: "cat",
     HTTPS_PROXY: "http://127.0.0.1:1", HTTP_PROXY: "http://127.0.0.1:1"
   };
@@ -42,20 +43,25 @@ test("documented CI snapshot exposes cancellation and partial coverage without w
   const unit = check("unit", "COMPLETED", "SUCCESS", true);
   const lint = check("lint", "COMPLETED", "SUCCESS", false);
   const build = check("build", "IN_PROGRESS", null, true);
+  const forkOnly = check("fork-only", "COMPLETED", "SUCCESS", true);
   let rows = [];
   let reads = 0;
   server = createServer(async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
-    const { query = "" } = JSON.parse(Buffer.concat(chunks).toString() || "{}");
+    const { query = "", variables = {} } = JSON.parse(Buffer.concat(chunks).toString() || "{}");
     let data;
     if (query.includes("PullRequestStatusChecks")) {
       reads++;
-      const contexts = { nodes: rows, pageInfo: { hasNextPage: false } };
+      const nodes = { PR_upstream: rows, PR_fork: [forkOnly] }[variables.id];
+      if (!nodes) return res.writeHead(404).end("unknown fixture PR");
+      const contexts = { nodes, pageInfo: { hasNextPage: false } };
       const commit = { oid: "1234567890abcdef1234567890abcdef12345678", statusCheckRollup: { contexts } };
       data = { node: { statusCheckRollup: { nodes: [{ commit }] } } };
     } else if (query.includes("pullRequest(")) {
-      data = { repository: { pullRequest: { id: "PR_fixture", number: 7, headRefName: "feature" } } };
+      const { owner, repo, pr_number: number } = variables;
+      const exists = ["upstream", "fork"].includes(owner) && repo === "project" && number === 7;
+      data = { repository: { pullRequest: exists ? { id: `PR_${owner}`, number, headRefName: "feature" } : null } };
     } else if (query.includes("__type")) {
       data = Object.fromEntries([...query.matchAll(/(\w+)\s*:\s*__type\(/g)].map(([, name]) => [name, { fields: [] }]));
     } else {
@@ -76,7 +82,7 @@ test("documented CI snapshot exposes cancellation and partial coverage without w
   for (const wantRequired of [true, false]) {
     const selected = commands.filter((args) => args.includes("--required") === wantRequired);
     assert.equal(selected.length, 1, "expected one documented snapshot for this filter");
-    const [bin, ...args] = selected[0].map((arg) => arg === "<pr-number>" ? "7" : arg);
+    const [bin, ...args] = selected[0].map((arg) => arg === "<pr-url>" ? prUrl : arg);
     for (const [reported, requiredPairs] of [
       [[], []],
       [[lint], []],

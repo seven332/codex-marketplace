@@ -11,6 +11,8 @@ state, not permission to merge. A failed or incomplete read is unknown, not an e
 | Open, unscheduled, with a previous attempt | Inspect the timeline, removal reason, and merge-group result for that attempt. Manual cancellation, unexplained removal, or an unresolved group failure blocks retry. A verified recoverable cause returns to the open path. |
 | Open and confirmed unscheduled | Review, repair, or submit only within the caller's authority and after its own gates pass. |
 
+Resolve the PR once. Pass its verified URL or node ID to every later read, write, and handoff;
+a bare number or branch can select a different PR in a fork.
 Read the base and head repositories, refs and head SHA, not just the branch name. Read queue
 policy (`isMergeQueueEnabled`), entry (`mergeQueueEntry`), and any covering auto-merge request
 (`autoMergeRequest(includeStack: true)` on stack-capable hosts; otherwise `autoMergeRequest`).

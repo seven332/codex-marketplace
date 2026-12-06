@@ -21,16 +21,16 @@ never mix unrelated earlier commits or stashed changes into an independent requi
    git diff --cached
    ```
    Stop if unrelated uncommitted changes are present or the intended files are unclear.
-2. Detect the repository default branch:
+2. Identify the intended PR base repository (`BASE_REPO`) and detect its default branch:
    ```bash
-   DEFAULT_BRANCH=$(gh repo view --json defaultBranchRef --jq '.defaultBranchRef.name')
+   DEFAULT_BRANCH=$(gh repo view "$BASE_REPO" --json defaultBranchRef --jq '.defaultBranchRef.name')
    ```
    Stop if detection fails or returns an empty value. Choose the intended target branch from an
    explicit request, existing PR, or repository workflow; otherwise use the default branch. Do not
    guess or silently retarget an existing PR.
-3. Determine whether the current branch already has a PR with
-   `gh pr view --json number,state,mergedAt,url,baseRefName,headRefName,headRefOid`. Handle a missing
-   PR as the normal create case.
+3. Use the supplied PR URL when available; otherwise find the PR in the intended base repository
+   by its head repository and branch. Verify the target base and retain the URL. An ambiguous
+   match or a failed lookup is not permission to create a PR.
    - If on the intended target branch with local changes, create a feature branch named
      `<type>/<short-description>` before committing.
    - If the branch has an open PR, update it only on the writable path of the
@@ -50,9 +50,9 @@ never mix unrelated earlier commits or stashed changes into an independent requi
    Do not amend existing commits. If there are no new changes, continue only when the branch has
    commits that still need to be pushed or submitted, or an existing PR needs an authorized
    metadata refresh.
-6. Push the current branch. Set its upstream on the first push. Do not force-push in this skill;
-   delegate a required rebase and lease-protected remote branch update to
-   `rebase-default-branch`.
+6. Before pushing an existing PR, verify the destination is its head repository and ref.
+   Push the current branch, setting its upstream on first push. Do not force-push here; use
+   `rebase-default-branch` for a required rebase and lease-protected update.
 7. Create or update the PR:
    - When either operation needs a PR body, read and follow the
      [repository work-file contract](../../references/repository-work-files.md), create a unique body
@@ -68,18 +68,18 @@ never mix unrelated earlier commits or stashed changes into an independent requi
      from one child PR.
    - For an existing open PR, verify that its base is the intended target branch. Update the body
      only when its summary, scope, issue link, or validation record is materially stale. Submit an
-     updated body with `gh pr edit <pr-number> --body-file "$PR_BODY_FILE"`.
-   - For a new PR, use the repository's PR title convention, or a concise Conventional Commit-style
-     title when none exists. Prepare `PR_BODY_FILE` as above, then create the PR:
+     updated body with `gh pr edit <pr-url> --body-file "$PR_BODY_FILE"`.
+   - For a new PR, use the repository's title convention or a concise Conventional Commit title.
+     Set `HEAD_SELECTOR` to the pushed branch (owner-qualified for a fork). Retain the returned URL:
      ```bash
-     gh pr create --base "$TARGET_BRANCH" --head "$BRANCH" --title "<title>" --body-file "$PR_BODY_FILE"
+     gh pr create --repo "$BASE_REPO" --base "$TARGET_BRANCH" --head "$HEAD_SELECTOR" --title "<title>" --body-file "$PR_BODY_FILE"
      ```
    If `PR_BODY_FILE` was created, remove it after a successful create or update, or when a failed
    attempt is no longer being retried.
    Never create a duplicate PR for the same branch.
 8. Fetch the submitted PR state:
    ```bash
-   gh pr view --json number,url,headRefOid,baseRefName,headRefName,closingIssuesReferences
+   gh pr view <pr-url> --json number,url,headRefOid,baseRefName,headRefName,closingIssuesReferences
    ```
    Return the PR number, URL, current `headRefOid`, linked implementation issue, and delivery parent
    when present. State whether the operation created a PR, updated one with a new commit, or only
