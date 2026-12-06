@@ -28,6 +28,7 @@ Repo-local marketplace scaffold for Codex plugins.
 │   ├── marketplace.schema.json
 │   └── plugin.schema.json
 └── scripts/
+    ├── pr-check-cli.test.mjs
     ├── validate-marketplace.mjs
     └── validate-marketplace.test.mjs
 ```

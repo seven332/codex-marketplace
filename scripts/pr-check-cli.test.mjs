@@ -20,16 +20,21 @@ test("documented CI snapshot exposes cancellation and partial coverage without w
     return t.skip("GitHub CLI is not installed");
   }
 
-  const dir = await mkdtemp(join(tmpdir(), "pr-check-"));
+  // Exercise a private directory longer than a Unix socket address, even with a short TMPDIR.
+  const dir = await mkdtemp(join(tmpdir(), `pr-check-${"x".repeat(108)}`));
+  const originalCwd = process.cwd();
   let server;
   t.after(async () => {
     try {
       if (server?.listening) await new Promise((resolve) => server.close(resolve));
     } finally {
+      process.chdir(originalCwd);
       await rm(dir, { recursive: true, force: true });
     }
   });
-  const socket = join(dir, "api.sock");
+  // This test file runs in its own node:test process. Both peers resolve the same short name.
+  process.chdir(dir);
+  const socket = "api.sock";
   await writeFile(join(dir, "config.yml"), `http_unix_socket: ${JSON.stringify(socket)}\n`);
   const env = {
     PATH: process.env.PATH, HOME: dir, GH_CONFIG_DIR: dir, XDG_CACHE_HOME: dir,
