@@ -142,8 +142,8 @@ URL, submitted `headRefOid`, implementation issue, and parent when present.
 
 ### 8. Self-Review The Submitted Head
 
-Use `pr-self-review`. Every fix must go through `pr-submit`, after which self-review restarts on the
-new submitted head. Continue only after a full clean loop on an unchanged `headRefOid`.
+Use [`pr-self-review`](../pr-self-review/SKILL.md) and continue only when it confirms the current
+submitted head under its completion rule. A fix or a first clean round alone is not a handoff.
 
 ### 9. Post The Current-Head Review
 
