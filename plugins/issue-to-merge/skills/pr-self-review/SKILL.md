@@ -52,8 +52,8 @@ Review the submitted PR, not an unpushed local approximation of it.
 7. A round is clean only if all six passes find nothing new to act on and no known in-scope
    finding remains unresolved on the submitted change. If a needed fix cannot be verified there,
    report the finding and stop; further rounds cannot clear it. A new finding resets the count
-   even if fixed or routed. Do not count an unchanged out-of-scope follow-up twice. If the head
-   or submitted diff changes, discard all rounds, recheck scope and restart at pass 1.
+   even if fixed or routed. Do not record or count an unchanged out-of-scope follow-up twice.
+   If the head or submitted diff changes, discard all rounds, recheck scope and restart at pass 1.
 8. The first clean round is provisional. In the same invocation, reopen the full diff and run all
    six passes again, starting from the intended behavior rather than the previous findings.
    Challenge an assumption with different evidence: trace a caller, try a failure case, or
