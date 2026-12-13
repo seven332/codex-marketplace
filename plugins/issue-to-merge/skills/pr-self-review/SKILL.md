@@ -11,9 +11,10 @@ Review the submitted PR, not an unpushed local approximation of it.
 
 1. Identify the PR from an explicit number or URL, or from the current branch. Read its
    `number`, `url`, `headRefName`, `headRefOid`, and `baseRefName`.
-2. Require a clean working tree and confirm that the current branch matches `headRefName` before
-   making fixes. Apply the [PR lifecycle](../../references/pr-lifecycle.md): if repair is not
-   permitted, report findings without editing or publishing. Preserve unrelated changes.
+2. Use working-tree checks as evidence only on a clean checkout at `headRefOid`. Before editing,
+   recheck the [PR lifecycle](../../references/pr-lifecycle.md) and verify the checked-out branch
+   and its push destination match the PR's head repository and ref. If repair is not permitted
+   or the checkout does not match, inspect the submitted diff read-only and report findings.
 3. Read the submitted diff and repository-specific review guidance. Record the starting
    `headRefOid`. Before directly changing repository files, follow the
    [filesystem-tool rules](../../references/repository-work-files.md#filesystem-tools). Review
