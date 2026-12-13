@@ -62,9 +62,10 @@ Review the submitted PR, not an unpushed local approximation of it.
    verify the same claim against a second source. Keep the check proportionate; the
    same green tests or a retest of the last fix alone are not confirmation.
 9. Finish only after two consecutive clean rounds on the same submitted change. Immediately
-   before handoff, recheck the PR's lifecycle, target, remote head and diff. Report the SHA,
-   confirmation evidence, fixes, validation, follow-ups, and limits. If a material risk could
-   not be checked, report the blocker instead of calling the review clean.
+   before handoff, recheck the PR's lifecycle, target, remote head and diff. Identify the clean
+   result by PR URL, target, head SHA and the exact diff reviewed (e.g. its merge-base SHA or a
+   digest of the full diff). Report confirmation evidence, fixes, validation, follow-ups and
+   limits. If a material risk could not be checked, report the blocker instead of a clean result.
 
 ## Related Skills
 
