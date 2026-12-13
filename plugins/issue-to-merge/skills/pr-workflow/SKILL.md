@@ -59,8 +59,8 @@ work before an independent requirement and reuse this checkout without adding a 
   restore earlier work onto the new feature branch.
 - Stop for unclear ownership, publication intent, or unsafe preservation; never overwrite or mix
   unrelated changes, or use another checkout to bypass the decision.
-- When durable state cannot prove that a review or check completed for the current head, rerun that
-  stage instead of assuming it passed.
+- Reuse a completed stage only when trusted evidence still meets that stage's completion rule.
+  Otherwise resume at the earliest unverified stage.
 
 For an existing PR, apply the [PR lifecycle](../../references/pr-lifecycle.md) before choosing
 a stage. Only an open, unscheduled PR may enter repair or a review that writes. Hand an active
@@ -142,8 +142,10 @@ URL, submitted `headRefOid`, implementation issue, and parent when present.
 
 ### 8. Self-Review The Submitted Head
 
-Use `pr-self-review`. Every fix must go through `pr-submit`, after which self-review restarts on the
-new submitted head. Continue only after a full clean loop on an unchanged `headRefOid`.
+Use [`pr-self-review`](../pr-self-review/SKILL.md) and continue only when it confirms the current
+submitted change. On resume or before advancing, match its completed handoff to the live PR,
+target, head and diff; a matching SHA or formal verdict alone is insufficient. Stop for direction
+on a retarget. If confirmation is missing or no longer matches on the same target, rerun self-review.
 
 ### 9. Post The Current-Head Review
 
