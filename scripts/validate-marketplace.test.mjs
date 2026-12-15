@@ -839,21 +839,21 @@ Run the demo workflow.
 
 test("accepts unquoted skill descriptions containing colon-space", () => {
   withFixture((root) => {
-    writeFileSync(
-      join(root, "plugins/demo-plugin/skills/demo-skill/SKILL.md"),
-      `---
-name: demo-skill
-description: AWS deployment patterns: ECS Fargate, Lambda, and S3
----
+    for (const value of [
+      "AWS deployment patterns: ECS Fargate, Lambda, and S3",
+      "Tools: `cli` or `node`",
+      'Deploy to: "AWS" and GCP'
+    ]) {
+      writeFileSync(
+        join(root, "plugins/demo-plugin/skills/demo-skill/SKILL.md"),
+        `---\nname: demo-skill\ndescription: ${value}\n---\n\nRun the demo workflow.\n`
+      );
 
-Run the demo workflow.
-`
-    );
+      const result = validateRepository(root);
 
-    const result = validateRepository(root);
-
-    assert.equal(result.ok, true);
-    assert.equal(result.skillCount, 1);
+      assert.equal(result.ok, true, value);
+      assert.equal(result.skillCount, 1);
+    }
   });
 });
 
@@ -861,6 +861,8 @@ test("rejects malformed YAML even when both skill fields are present", () => {
   withFixture((root) => {
     for (const fields of [
       'description: "unfinished',
+      'description: "unfinished: text',
+      "description: [wrong: type",
       "description: First\ndescription: Second",
       "description: Deploy to: AWS\nmetadata: [",
       "description: Deploy to: AWS\ndescription: Second",
@@ -1021,11 +1023,14 @@ test("reports unresolved YAML aliases without aborting marketplace validation", 
     const agentsDir = join(root, "plugins/demo-plugin/skills/demo-skill/agents");
     mkdirSync(agentsDir, { recursive: true });
     writeFileSync(join(agentsDir, "openai.yaml"), "interface: *missing\n");
+    const sibling = join(root, "plugins/demo-plugin/skills/other");
+    mkdirSync(sibling);
+    writeFileSync(join(sibling, "SKILL.md"), "---\nname: other\ndescription: OK\n---\n\nRun it.\n");
 
     const result = validateRepository(root);
 
     assert.equal(result.ok, false);
-    assert.equal(result.skillCount, 0);
+    assert.equal(result.skillCount, 1);
     assert.match(result.errors.join("\n"), /agents\/openai\.yaml is not valid YAML: .*alias/i);
   });
 });

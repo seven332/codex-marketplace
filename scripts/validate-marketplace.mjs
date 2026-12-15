@@ -143,11 +143,12 @@ function extractSkillFrontmatter(content) {
 function parseSkillFrontmatter(lines) {
   const source = lines.join("\n");
   const document = parseDocument(source, { prettyErrors: false });
-  if (!document.errors.length || document.errors.some((e) => e.code !== "BLOCK_AS_IMPLICIT_KEY")) {
+  if (document.errors[0]?.code !== "BLOCK_AS_IMPLICIT_KEY") {
     return document;
   }
 
-  // Allow a plain one-line description like "Deploy to: AWS", not arbitrary invalid YAML.
+  // A colon in plain prose can cause cascading errors. Quote only that description
+  // and reparse the entire document so errors in other fields still surface.
   const corrected = source.replace(/^description:[ \t]+([^\s"'[{].*?:[ \t]+.*)$/m, (_, value) =>
     "description: " + JSON.stringify(value)
   );
