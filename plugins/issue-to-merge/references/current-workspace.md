@@ -37,8 +37,10 @@ operations retain their own authorization and clean-head gates. Read-only invoca
    inspect the staged diff, and make a normal commit. Never bundle unrelated changes, secrets, or
    ignored workflow artifacts, amend history, or commit the new implementation early as preparation.
 4. Push unpublished earlier commits when context authorizes their publication to the verified
-   destination; verify the result. Use the intended earlier-work feature branch, creating one here
-   when needed; general workflow authority does not authorize pushing directly to a default or
+   destination; verify the result. For a PR branch, check the [PR lifecycle](pr-lifecycle.md)
+   immediately before pushing. Skip the push unless writable; recheck after publication.
+   Use the intended earlier-work feature branch, creating one here when needed; general
+   workflow authority does not authorize pushing directly to a default or
    protected target branch. Do not create an extra PR just to preserve earlier work. If a
    push is rejected, reassess rather than force-pushing. When publication is unavailable or not
    appropriate, retain the commits on their named original branch and report them as unpublished.
