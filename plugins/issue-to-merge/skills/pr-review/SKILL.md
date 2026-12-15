@@ -37,8 +37,9 @@ description: Review a GitHub pull request with code-quality and post a head-spec
    - `P1`: likely user-visible bug, broken workflow, important missing test, or serious convention
      violation.
    - `P2`: maintainability risk, unclear API, or follow-up cleanup.
-6. Choose one verdict: `lgtm`, `changes-requested`, or `needs-discussion`. Bind it to the fetched
-   `headRefOid` with a stable marker:
+6. Choose `changes-requested` for necessary PR fixes, `needs-discussion` for an unresolved
+   decision, or `lgtm` otherwise. Report independent follow-ups separately; they alone do not
+   block the verdict. Bind it to the fetched `headRefOid` with a stable marker:
    ```markdown
    <!-- codex-marketplace:pr-review:pr-<number>:<head-sha>:<verdict> -->
    ## Code Review: PR #<number>

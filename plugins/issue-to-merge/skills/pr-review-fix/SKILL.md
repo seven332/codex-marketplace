@@ -79,7 +79,7 @@ two-round confirmation for this exact change, never a partial round or a verdict
 ## Wait or hand off
 
 Refresh the entire PR before handoff, including CI, feedback, review evidence and closing scope.
-Handle new findings before waiting. An optional check is informational unless it exposes a
+Handle new findings before waiting. An optional failure is informational unless it exposes a
 real defect. Unknown requirements, blocking feedback (including required thread resolution),
 requested changes, missing required approvals, drafts and unresolved material risks do not
 pass. A Code Review comment is not an approval.
@@ -89,11 +89,13 @@ pass. A Code Review comment is not an approval.
   conflict recovery and admission. This handoff is not readiness or delivery.
 - **Otherwise:** for a confirmed default-target conflict use
   [rebase-default-branch](../rebase-default-branch/SKILL.md) within its authority. Never
-  rebase a non-default target onto the default branch. If only required CI or a transient
-  mergeability calculation remains pending, wait in bounded intervals and observe the whole
-  PR again, not just CI. Give updates and honor cancellation, no-wait and wait limits.
+  rebase a non-default target onto the default branch. If only CI or a transient mergeability
+  calculation remains pending, wait in bounded intervals and observe the whole PR again.
+  Include reported checks still running even when none are required. Do not wait for
+  merge-group-only checks. Give updates; return **pending** on no-wait, cancellation or a
+  wait limit while work remains.
 
 Report **ready** only for the same verified change with both rounds, current passing verdict,
-satisfied required pre-merge checks, correct closing scope and no remaining blocker. Otherwise
-report the actual pending or blocked state. Include PR URL, target, head SHA, diff identity,
+satisfied required pre-merge checks, correct closing scope and no pending work or blocker.
+Otherwise report the pending or blocked state. Include PR URL, target, head SHA, diff identity,
 confirmation evidence, validation, fixes, issue links and limits. Stop at readiness.

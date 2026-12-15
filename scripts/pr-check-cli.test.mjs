@@ -43,6 +43,7 @@ test("documented CI snapshots return only the selected PR's reported checks with
   const unit = check("unit", "COMPLETED", "SUCCESS", true);
   const lint = check("lint", "COMPLETED", "SUCCESS", false);
   const build = check("build", "IN_PROGRESS", null, true);
+  const built = { ...build, status: "COMPLETED", conclusion: "SUCCESS" };
   const forkOnly = check("fork-only", "COMPLETED", "SUCCESS", true);
   let rows = [];
   let reads = 0;
@@ -83,17 +84,19 @@ test("documented CI snapshots return only the selected PR's reported checks with
     const selected = commands.filter((args) => args.includes("--required") === wantRequired);
     assert.equal(selected.length, 1, "expected one documented snapshot for this filter");
     const [bin, ...args] = selected[0].map((arg) => arg === "<pr-url>" ? prUrl : arg);
-    for (const [reported, requiredPairs] of [
+    for (const [reported, requiredPairs, optionalPairs = []] of [
       [[], []],
-      [[lint], []],
-      [[unit, lint], ["unit:pass"]], // base policy also requires build, which has not reported
-      [[{ ...unit, conclusion: "FAILURE" }, build, lint], ["build:pending", "unit:fail"]],
-      [[{ ...unit, conclusion: "CANCELLED" }, build, lint], ["build:pending", "unit:cancel"]],
-      [[unit, { ...build, status: "COMPLETED", conclusion: "SUCCESS" }, lint], ["build:pass", "unit:pass"]]
+      [[{ ...lint, status: "IN_PROGRESS", conclusion: null }], [], ["lint:pending"]],
+      [[lint], [], ["lint:pass"]],
+      [[unit, lint], ["unit:pass"], ["lint:pass"]], // required build has not reported
+      [[{ ...unit, conclusion: "FAILURE" }, build, lint], ["build:pending", "unit:fail"], ["lint:pass"]],
+      [[{ ...unit, conclusion: "CANCELLED" }, build, lint], ["build:pending", "unit:cancel"], ["lint:pass"]],
+      [[unit, built, { ...lint, conclusion: "FAILURE" }], ["build:pass", "unit:pass"], ["lint:fail"]],
+      [[unit, built, lint], ["build:pass", "unit:pass"], ["lint:pass"]]
     ]) {
       rows = reported;
       reads = 0;
-      const expected = !wantRequired && rows.includes(lint) ? [...requiredPairs, "lint:pass"] : requiredPairs;
+      const expected = wantRequired ? requiredPairs : [...requiredPairs, ...optionalPairs];
       let output;
       try {
         output = (await exec(bin, args, { env, cwd: dir, timeout: 5000 })).stdout;
