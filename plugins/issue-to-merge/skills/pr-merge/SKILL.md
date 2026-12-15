@@ -34,9 +34,10 @@ repair, recovery, waiting, or submission. Return the reason and head when the ca
    implementation issue when it should close; standalone and intentionally non-closing PRs need
    no such link. Paginate closing links and relevant commits as needed. On the default branch
    include closing keywords in messages the chosen strategy will land (for squash, the final
-   message). For active auto-merge inspect `mergeMethod`, `commitHeadline` and `commitBody`
-   on the request; use queue policy for queue-controlled values and verify what actually
-   landed at delivery. Recheck even on the same head. Return incorrect PR links to
+   message). Inspect `mergeMethod`, `commitHeadline` and `commitBody` on this PR's own
+   auto-merge request. Never infer its closing scope from another stack member's message.
+   Use queue policy for queue-controlled values and verify what actually landed at delivery.
+   Recheck even on the same head. Return incorrect PR links to
    `pr-submit`; unreconciled scope blocks merge or enqueue.
 2. Use one full [pr-check snapshot](../pr-check/SKILL.md) for CI, approvals, actionable feedback
    and mergeability. Incomplete evidence blocks admission. In `pr-workflow`, keep the

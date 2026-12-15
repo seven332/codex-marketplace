@@ -18,9 +18,10 @@ description: Rebase the current feature branch onto the latest repository defaul
 2. Refuse to rebase when uncommitted changes are present. Ask how the user wants to handle them;
    do not stash or discard automatically.
 3. Resolve `BASE_SOURCE`, the full `BASE_REF`, and its `BASE_OID` independently of the push destination:
-   - For PR recovery, require `baseRefName` to be the base repository's default branch. Use a
-     matching fetch remote or its verified clone URL, `refs/heads/<baseRefName>`, and `baseRefOid`.
-   - For a standalone rebase, use the local default branch's configured upstream remote and exact
+   - For a PR, including a direct request, use the **base repository's** default branch
+     even if the local default tracks a fork. Require `baseRefName` to match. Use a matching
+     fetch remote or its verified clone URL, `refs/heads/<baseRefName>`, and `baseRefOid`.
+   - Without a PR, use the local default branch's configured upstream remote and exact
      `refs/heads/...` merge ref. Read its tip with `git ls-remote`, even when the local name differs.
 4. Stop on the default branch. Fetch the selected ref from the verified source; proceed only
    when the fetched commit matches the recorded tip. On a mismatch, refresh the base evidence.

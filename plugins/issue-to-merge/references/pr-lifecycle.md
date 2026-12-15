@@ -11,7 +11,7 @@ query($id: ID!) {
       url state baseRefName baseRefOid headRefName headRefOid headRepository { nameWithOwner }
       isMergeQueueEnabled
       mergeQueueEntry { id }
-      autoMergeRequest(includeStack: true) { enabledAt }
+      autoMergeRequest(includeStack: true) { enabledAt pullRequest { id } }
     }
   }
 }
@@ -32,6 +32,9 @@ failed, partial or ambiguous evidence is unknown, not an empty entry or permissi
 Writable means the caller may rebase, push, edit or review **within its own authority and
 gates**. Auto-merge grants no authority and may complete independently. This read-only
 classification does not start a merge wait.
+
+A covering stack request can belong to a different PR. Track its `pullRequest.id` alongside
+`enabledAt`; it still prevents a second submission but grants no authority over other PRs.
 
 Observe again on resume, after waits or writes, and immediately before each write. Re-evaluate
 on drift. Verify the published head; a new head invalidates CI and review. A changed target or
