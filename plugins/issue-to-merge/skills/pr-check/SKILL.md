@@ -7,16 +7,25 @@ description: Report GitHub PR status, CI failures, human and bot feedback, appro
 
 ## One Snapshot
 
-Return one read-only snapshot by default. Resolve the PR URL and record the target, head
-repository/ref and SHA. For a full check:
+Return one read-only snapshot by default. Resolve the PR URL. Read both repositories,
+refs and **tip SHAs** before and after collecting evidence, even for CI alone:
+
+```bash
+gh pr view <pr-url> --json url,baseRefName,baseRefOid,headRepository,headRefName,headRefOid
+```
+
+Discard mixed snapshots and report drift. A new tip on the same base branch can change
+CI and mergeability without changing the submitted diff. Refresh the gates before acting;
+this alone is neither a retarget nor a reason to rebase. A different target requires direction.
+
+For a full check:
 
 - Read the [PR lifecycle](../../references/pr-lifecycle.md), draft status, requested reviews,
   required and outstanding approvals, changes requested, conflicts and mergeability.
 - [Inspect feedback](../../references/pr-feedback.md#inspect), including inline threads.
   Return the findings and thread identities, without replying or resolving.
 - Report CI independently as below. A narrower status request may skip unrelated evidence;
-  never present a partial result as clearance. Recheck the target and head after collecting
-  evidence. Discard mixed snapshots and report any drift to the caller.
+  never present a partial result as clearance.
 
 Never edit, push, retry jobs, open issues or merge. Repairs, including lint and formatting,
 belong to [pr-review-fix](../pr-review-fix/SKILL.md) only when requested.

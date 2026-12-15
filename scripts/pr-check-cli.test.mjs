@@ -53,6 +53,8 @@ test("documented CI snapshots return only the selected PR's reported checks with
   const build = check("build", "IN_PROGRESS", null, true);
   const built = { ...build, status: "COMPLETED", conclusion: "SUCCESS" };
   const forkOnly = check("fork-only", "COMPLETED", "SUCCESS", true);
+  const headRefOid = "1234567890abcdef1234567890abcdef12345678";
+  let baseRefOid = "a".repeat(40);
   let rows = [];
   let reads = 0;
   server.on("request", async (req, res) => {
@@ -65,12 +67,17 @@ test("documented CI snapshots return only the selected PR's reported checks with
       const nodes = { PR_upstream: rows, PR_fork: [forkOnly] }[variables.id];
       if (!nodes) return res.writeHead(404).end("unknown fixture PR");
       const contexts = { nodes, pageInfo: { hasNextPage: false } };
-      const commit = { oid: "1234567890abcdef1234567890abcdef12345678", statusCheckRollup: { contexts } };
+      const commit = { oid: headRefOid, statusCheckRollup: { contexts } };
       data = { node: { statusCheckRollup: { nodes: [{ commit }] } } };
     } else if (query.includes("pullRequest(")) {
       const { owner, repo, pr_number: number } = variables;
       const exists = ["upstream", "fork"].includes(owner) && repo === "project" && number === 7;
-      data = { repository: { pullRequest: exists ? { id: `PR_${owner}`, number, headRefName: "feature" } : null } };
+      const pullRequest = {
+        id: `PR_${owner}`, number, url: `https://github.com/${owner}/project/pull/7`,
+        baseRefName: "main", baseRefOid, headRefName: "feature", headRefOid,
+        headRepository: { nameWithOwner: "fork/project" }
+      };
+      data = { repository: { pullRequest: exists ? pullRequest : null } };
     } else if (query.includes("__type")) {
       data = Object.fromEntries([...query.matchAll(/(\w+)\s*:\s*__type\(/g)].map(([, name]) => [name, { fields: [] }]));
     } else {
@@ -81,16 +88,17 @@ test("documented CI snapshots return only the selected PR's reported checks with
   });
 
   // Exercise the shipped interface, not a second implementation of its decision rules.
-  // Run only the one-shot read command as argv. No shell, credentials, live PR or event subscription.
+  // Run only one-shot reads as argv. No shell, credentials, live PR or event subscription.
   const md = await readFile(new URL("pr-check/SKILL.md", skills), "utf8");
   const examples = [...md.matchAll(/^```bash\r?\n([\s\S]*?)^```/gm)]
-    .flatMap(([, block]) => block.trim().split(/\r?\n/));
-  const commands = examples.map((line) => line.trim().split(/\s+/)).filter(([bin, group, op]) =>
-    bin === "gh" && group === "pr" && op === "checks");
+    .flatMap(([, block]) => block.trim().split(/\r?\n/))
+    .map((line) => line.trim().split(/\s+/).map((arg) => arg === "<pr-url>" ? prUrl : arg))
+    .filter(([bin, group]) => bin === "gh" && group === "pr");
+  const commands = examples.filter(([, , op]) => op === "checks");
   for (const wantRequired of [true, false]) {
     const selected = commands.filter((args) => args.includes("--required") === wantRequired);
     assert.equal(selected.length, 1, "expected one documented snapshot for this filter");
-    const [bin, ...args] = selected[0].map((arg) => arg === "<pr-url>" ? prUrl : arg);
+    const [bin, ...args] = selected[0];
     for (const [reported, requiredPairs, optionalPairs = []] of [
       [[], []],
       [[{ ...lint, status: "IN_PROGRESS", conclusion: null }], [], ["lint:pending"]],
@@ -119,6 +127,22 @@ test("documented CI snapshots return only the selected PR's reported checks with
       const actual = JSON.parse(output).map(({ name, bucket }) => `${name}:${bucket}`).sort();
       assert.deepEqual(actual, expected.toSorted());
     }
+  }
+
+  // A base advance can invalidate the CI snapshot even when the PR head is unchanged.
+  const views = examples.filter(([, , op]) => op === "view");
+  assert.equal(views.length, 1);
+  const [bin, ...args] = views[0];
+  for (const tip of [baseRefOid, "b".repeat(40)]) {
+    baseRefOid = tip;
+    const { stdout } = await exec(bin, args, { env, cwd, timeout: 5000 });
+    const snapshot = JSON.parse(stdout);
+    assert.equal(snapshot.url, prUrl);
+    assert.equal(snapshot.baseRefName, "main");
+    assert.equal(snapshot.baseRefOid, tip);
+    assert.equal(snapshot.headRepository.nameWithOwner, "fork/project");
+    assert.equal(snapshot.headRefName, "feature");
+    assert.equal(snapshot.headRefOid, headRefOid);
   }
 });
 
