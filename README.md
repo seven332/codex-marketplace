@@ -17,6 +17,7 @@ Repo-local marketplace scaffold for Codex plugins.
 │   │   ├── references/
 │   │   │   ├── current-issue-state.md
 │   │   │   ├── current-workspace.md
+│   │   │   ├── github-reads.md
 │   │   │   ├── issue-checkpoints.md
 │   │   │   ├── pr-feedback.md
 │   │   │   ├── pr-lifecycle.md
@@ -114,6 +115,10 @@ same validation in GitHub Actions.
   through context-supported commit, push, or recoverable stash without adding worktrees. Actual
   permissions still apply; standalone sync requires an existing checkout, and read-only review
   does not gain publication authority.
+  [GitHub reads](plugins/issue-to-merge/references/github-reads.md) are shared within a
+  decision. CI reads required and optional results together, once per page. Reviews can
+  reopen a verified diff locally. Monitors back off while idle and respect rate limits;
+  mutable gates are checked again before writing.
   PR operations share a [lifecycle](plugins/issue-to-merge/references/pr-lifecycle.md):
   queued PRs are read-only. Auto-merge alone allows otherwise authorized updates, including
   a requested rebase while CI is pending or failing, but never a duplicate merge or enqueue.

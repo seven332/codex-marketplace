@@ -19,7 +19,7 @@ For analysis or a draft only, return findings locally without GitHub writes or c
 ## Workflow
 
 1. Determine the issue number from the user request or conversation context. Ask if unclear.
-2. Fetch issue details:
+2. Use a current handoff or fetch missing issue details:
    ```bash
    gh issue view <issue-url> \
      --json number,title,body,comments,labels,state,updatedAt,parent,subIssues,subIssuesSummary,blockedBy,blocking,url

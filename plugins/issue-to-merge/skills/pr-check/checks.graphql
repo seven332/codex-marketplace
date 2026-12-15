@@ -1,0 +1,32 @@
+query Checks($id: ID!, $endCursor: String) {
+  node(id: $id) {
+    ... on PullRequest {
+      id
+      commits(last: 1) {
+        nodes {
+          commit {
+            oid
+            statusCheckRollup {
+              contexts(first: 100, after: $endCursor) {
+                totalCount
+                pageInfo { hasNextPage endCursor }
+                nodes {
+                  __typename
+                  ... on CheckRun {
+                    id name status conclusion detailsUrl
+                    checkSuite { app { databaseId } }
+                    isRequired(pullRequestId: $id)
+                  }
+                  ... on StatusContext {
+                    id context state targetUrl
+                    isRequired(pullRequestId: $id)
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

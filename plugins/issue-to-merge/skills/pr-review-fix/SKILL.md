@@ -42,7 +42,7 @@ a pre-existing bug may still need a fix here. Work only within the authorized sc
   input. Never weaken a valid check. Follow the
   [filesystem rules](../../references/repository-work-files.md#filesystem-tools),
   run required validation, and use [pr-submit](../pr-submit/SKILL.md) once per verified batch.
-  Re-fetch the submitted diff, verify each fix and check other paths sharing its assumption.
+  Verify the newly submitted diff, each fix and other paths sharing its assumption.
   A focused retest is not a clean round.
 - **Independent work:** report it locally unless tracking is authorized. If authorized,
   search the base repository for a suitable open issue. Link it or
@@ -63,11 +63,13 @@ wait or readiness claim. An explicit request to watch CI uses `pr-check` separat
 
 ## Full review loop
 
-**Review while CI runs.** On entry and after every push, take a full snapshot and start
+**Review while CI runs.** Use the full entry snapshot above (refresh after every push). Start
 [one complete pr-review round](../pr-review/SKILL.md#one-round) immediately. Do not wait for
 CI to start or finish before either round or a fix. Each round **returns results only**.
-Refresh the full snapshot between rounds and after the last one. Apply the repair rules to
-findings from review, CI and feedback together.
+Share that snapshot with the reviewer. Between rounds and after the last one, refresh
+mutable evidence (including lifecycle, both tips, scope, CI, policy, approvals and feedback).
+Use each round's closing observation to start the next step, without a second identical
+read. Apply the repair rules to findings from review, CI and feedback together.
 
 Require **two consecutive clean rounds** within one invocation. Each must return `lgtm` with
 no new actionable finding or unresolved in-scope defect from any source. Reopen the full diff
@@ -84,8 +86,8 @@ or a verdict alone. Pending CI alone does not invalidate completed rounds.
 
 ## Wait or hand off
 
-Only wait or hand off after both clean rounds. Refresh CI, feedback, review evidence and
-closing scope. Handle new findings before waiting. Incomplete snapshots, unknown requirements,
+Only wait or hand off after both clean rounds. Use the final refresh, including review
+evidence and closing scope. Handle new findings before waiting. Incomplete snapshots, unknown requirements,
 blocking feedback (including required thread resolution), requested changes, missing required
 approvals, drafts and unresolved material risks do not pass. A Code Review comment is not an approval.
 
@@ -99,7 +101,8 @@ merge-group-only checks. Inspect optional failures for defects; the failure alon
 - **Otherwise:** for a confirmed default-target conflict use
   [rebase-default-branch](../rebase-default-branch/SKILL.md) within its authority. Never
   rebase a non-default target onto the default branch. If only CI or a transient mergeability
-  calculation remains pending, wait in bounded intervals and observe the whole PR again.
+  calculation remains pending, follow [paced waits](../../references/github-reads.md#waiting).
+  Refresh the whole PR before deciding.
   Give updates; return **pending** on no-wait, cancellation or a wait limit while work
   remains. Once all other gates pass,
   [publish or reuse the final result](../pr-review/SKILL.md#publish-a-completed-review)

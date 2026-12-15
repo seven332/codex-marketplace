@@ -9,6 +9,7 @@
   },
   "devDependencies": {
     "ajv": "^8.20.0",
+    "graphql": "^16.15.0",
     "yaml": "^2.9.0"
   }
 }

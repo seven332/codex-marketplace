@@ -5,7 +5,9 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { buildSchema, graphql } from "graphql";
 
 const exec = promisify(execFile);
 const skills = new URL("../plugins/issue-to-merge/skills/", import.meta.url);
@@ -15,19 +17,37 @@ const cliOptions = {
   skip: process.platform === "win32" && "fixture uses a Unix-domain socket"
 };
 
-// Project only the fields selected by this small, unaliased PR query. Keep omitted
-// fields distinct from null, including the owner of a covering auto-merge request.
-function lifecycleResponse(query, variables, { id, ...pr }) {
-  const selection = query.replace(/#[^\n]*|,/g, " ").replace(/\s*([{}():])\s*/g, "$1");
-  if (variables.id !== id || !selection.includes("node(id:$id){")) return null;
-  const fields = new Set(selection.match(/\w+/g));
-  const node = Object.fromEntries(Object.entries(pr).filter(([key]) => fields.has(key)));
-  if (!selection.includes("headRepository{nameWithOwner}")) delete node.headRepository;
-  if (!selection.includes("mergeQueueEntry{id}")) delete node.mergeQueueEntry;
-  const request = selection.match(/autoMergeRequest\(includeStack:true\)\{((?:[^{}]|\{[^{}]*\})*)\}/)?.[1];
-  if (!request?.includes("pullRequest{id}") || !/\benabledAt\b/.test(request)) delete node.autoMergeRequest;
-  return node;
-}
+// Execute the shipped queries, including variables, unions and cursors, against a
+// small schema. The CLI's internal PR lookup is still a transport fixture.
+const schema = buildSchema(`
+  type Query { node(id: ID!): PullRequest }
+  type PullRequest {
+    id: ID!, url: String, state: String, baseRefName: String, baseRefOid: String
+    headRefName: String, headRefOid: String, headRepository: Repository
+    isMergeQueueEnabled: Boolean, mergeQueueEntry: Entry
+    autoMergeRequest(includeStack: Boolean): Request
+    commits(last: Int!): Commits
+  }
+  type Repository { nameWithOwner: String }
+  type Entry { id: ID! }
+  type Request { enabledAt: String, pullRequest: PullRequest }
+  type Commits { nodes: [PullRequestCommit!]! }
+  type PullRequestCommit { commit: Commit! }
+  type Commit { oid: String!, statusCheckRollup: Rollup }
+  type Rollup { contexts(first: Int!, after: String): Contexts! }
+  type Contexts { nodes: [Context!]!, totalCount: Int!, pageInfo: PageInfo! }
+  type PageInfo { hasNextPage: Boolean!, endCursor: String }
+  union Context = CheckRun | StatusContext
+  type CheckRun {
+    id: ID!, name: String!, status: String!, conclusion: String, detailsUrl: String
+    checkSuite: Suite!, isRequired(pullRequestId: ID): Boolean!
+  }
+  type Suite { app: App }
+  type App { databaseId: Int }
+  type StatusContext {
+    id: ID!, context: String!, state: String!, targetUrl: String, isRequired(pullRequestId: ID): Boolean!
+  }
+`);
 
 async function cliFixture(t) {
   // Exercise a private directory longer than a Unix socket address, even with a short TMPDIR.
@@ -58,35 +78,23 @@ async function cliFixture(t) {
 
 test("documented snapshots isolate the selected PR's checks and lifecycle", cliOptions, async (t) => {
   const { server, env, cwd } = await cliFixture(t);
-  const check = (name, status, conclusion, isRequired) => ({
-    __typename: "CheckRun", name, status, conclusion, isRequired,
-    startedAt: "2025-01-01T00:00:00Z", detailsUrl: "https://example.invalid/run"
-  });
-  const unit = check("unit", "COMPLETED", "SUCCESS", true);
-  const lint = check("lint", "COMPLETED", "SUCCESS", false);
-  const build = check("build", "IN_PROGRESS", null, true);
-  const built = { ...build, status: "COMPLETED", conclusion: "SUCCESS" };
-  const forkOnly = check("fork-only", "COMPLETED", "SUCCESS", true);
   const headRefOid = "1234567890abcdef1234567890abcdef12345678";
   let baseRefOid = "a".repeat(40);
-  let lifecycleNode;
-  let rows = [];
-  let reads = 0;
+  let node;
+  let requests = 0;
+
   server.on("request", async (req, res) => {
+    requests++;
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const { query = "", variables = {} } = JSON.parse(Buffer.concat(chunks).toString() || "{}");
     let data;
-    if (query.includes("PullRequestStatusChecks")) {
-      reads++;
-      const nodes = { PR_upstream: rows, PR_fork: [forkOnly] }[variables.id];
-      if (!nodes) return res.writeHead(404).end("unknown fixture PR");
-      const contexts = { nodes, pageInfo: { hasNextPage: false } };
-      const commit = { oid: headRefOid, statusCheckRollup: { contexts } };
-      data = { node: { statusCheckRollup: { nodes: [{ commit }] } } };
-    } else if (lifecycleNode) {
-      data = { node: lifecycleResponse(query, variables, lifecycleNode) };
-    } else if (query.includes("pullRequest(")) {
+    if (node) {
+      const result = await graphql({ schema, source: query, variableValues: variables, rootValue: { node } });
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
+      return;
+    }
+    if (query.includes("pullRequest(")) {
       const { owner, repo, pr_number: number } = variables;
       const exists = ["upstream", "fork"].includes(owner) && repo === "project" && number === 7;
       const pullRequest = {
@@ -111,40 +119,7 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
     .flatMap(([, block]) => block.trim().split(/\r?\n/))
     .map((line) => line.trim().split(/\s+/).map((arg) => arg === "<pr-url>" ? prUrl : arg))
     .filter(([bin, group]) => bin === "gh" && group === "pr");
-  const commands = examples.filter(([, , op]) => op === "checks");
-  for (const wantRequired of [true, false]) {
-    const selected = commands.filter((args) => args.includes("--required") === wantRequired);
-    assert.equal(selected.length, 1, "expected one documented snapshot for this filter");
-    const [bin, ...args] = selected[0];
-    for (const [reported, requiredPairs, optionalPairs = []] of [
-      [[], []],
-      [[{ ...lint, status: "IN_PROGRESS", conclusion: null }], [], ["lint:pending"]],
-      [[lint], [], ["lint:pass"]],
-      [[unit, lint], ["unit:pass"], ["lint:pass"]], // required build has not reported
-      [[{ ...unit, conclusion: "FAILURE" }, build, lint], ["build:pending", "unit:fail"], ["lint:pass"]],
-      [[{ ...unit, conclusion: "CANCELLED" }, build, lint], ["build:pending", "unit:cancel"], ["lint:pass"]],
-      [[unit, built, { ...lint, status: "QUEUED", conclusion: null }], ["build:pass", "unit:pass"], ["lint:pending"]],
-      [[unit, built, { ...lint, conclusion: "FAILURE" }], ["build:pass", "unit:pass"], ["lint:fail"]],
-      [[unit, built, lint], ["build:pass", "unit:pass"], ["lint:pass"]]
-    ]) {
-      rows = reported;
-      reads = 0;
-      const expected = wantRequired ? requiredPairs : [...requiredPairs, ...optionalPairs];
-      let output;
-      try {
-        output = (await exec(bin, args, { env, cwd, timeout: 5000 })).stdout;
-      } catch (error) {
-        if (error.code === "ENOENT" && !process.env.CI) return t.skip("GitHub CLI is not installed");
-        // Some versions signal pending/failed checks with a nonzero exit but still return rows.
-        if (error.stdout?.trim().startsWith("[")) output = error.stdout;
-        else if (!expected.length && /no (?:required )?checks reported/i.test(error.stderr)) output = "[]";
-        else throw error;
-      }
-      assert.equal(reads, 1, "a CI snapshot must not wait on other jobs");
-      const actual = JSON.parse(output).map(({ name, bucket }) => `${name}:${bucket}`).sort();
-      assert.deepEqual(actual, expected.toSorted());
-    }
-  }
+  assert.ok(!examples.some(([, , op]) => op === "checks"), "do not fetch CI a second time");
 
   // A base advance can invalidate the CI snapshot even when the PR head is unchanged.
   const views = examples.filter(([, , op]) => op === "view");
@@ -153,7 +128,11 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
   let snapshot;
   for (const tip of [baseRefOid, "b".repeat(40)]) {
     baseRefOid = tip;
-    const { stdout } = await exec(bin, args, { env, cwd, timeout: 5000 });
+    const { stdout } = await exec(bin, args, { env, cwd, timeout: 5000 }).catch(error => {
+      if (error.code !== "ENOENT" || process.env.CI) throw error;
+      return {};
+    });
+    if (stdout === undefined) return t.skip("GitHub CLI is not installed");
     snapshot = JSON.parse(stdout);
     assert.equal(snapshot.id, "PR_upstream");
     assert.equal(snapshot.url, prUrl);
@@ -163,6 +142,108 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
     assert.equal(snapshot.headRefName, "feature");
     assert.equal(snapshot.headRefOid, headRefOid);
   }
+
+  // Use the documented gh arguments as argv, with no shell or ambient credentials.
+  const command = md.match(/^```bash\r?\n(gh api graphql [^']+)\s*'([^']+)'\r?\n```/m);
+  assert.ok(command, "missing CI command and filter");
+  const replacements = new Map([
+    ['"$PR_HOST"', new URL(snapshot.url).hostname],
+    ['id="$PR_ID"', `id=${snapshot.id}`],
+    ['query=@"$CHECKS_QUERY"', "query=@" + fileURLToPath(new URL("pr-check/checks.graphql", skills))]
+  ]);
+  const ciArgs = command[1].trim().split(/\s+/).slice(1).map(arg => replacements.get(arg) ?? arg);
+  const read = async (pageCount = 1) => {
+    requests = 0;
+    const { stdout } = await exec("gh", [...ciArgs, command[2]], { env, cwd, timeout: 5000 });
+    assert.equal(requests, pageCount, "one HTTP request per CI page");
+    return stdout.trim().split("\n").map(line => JSON.parse(line));
+  };
+  const required = value => ({ pullRequestId }) => pullRequestId === snapshot.id ? value : null;
+  const check = (name, status, conclusion, value) => ({
+    __typename: "CheckRun", name, status, conclusion, id: "run:" + name, isRequired: required(value),
+    detailsUrl: "https://example.invalid/run", checkSuite: { app: { databaseId: 42 } }
+  });
+  const unit = check("unit", "COMPLETED", "SUCCESS", true);
+  const lint = check("lint", "COMPLETED", "SUCCESS", false);
+  const build = check("build", "IN_PROGRESS", null, true);
+  const built = { ...build, status: "COMPLETED", conclusion: "SUCCESS" };
+  const legacy = {
+    __typename: "StatusContext", context: "other", state: "ERROR", id: "status:other",
+    isRequired: required(true), targetUrl: "https://example.invalid/status"
+  };
+
+  let calls;
+  function respond(rows, nextHead = headRefOid) {
+    calls = [];
+    node = ({ id }) => {
+      if (id !== snapshot.id) throw Error("wrong PR");
+      const commit = { oid: calls.length ? nextHead : headRefOid, statusCheckRollup: null };
+      if (rows) commit.statusCheckRollup = {
+        contexts({ first, after }) {
+          calls.push(after);
+          if (first !== 100 || calls.length > 2) throw Error("unexpected page");
+          const start = after === "next" ? first : 0;
+          const more = rows.length > start + first;
+          return {
+            nodes: rows.slice(start, start + first), totalCount: rows.length,
+            pageInfo: { hasNextPage: more, endCursor: more ? "next" : null }
+          };
+        }
+      };
+      return { id, commits: ({ last }) => last === 1 ? { nodes: [{ commit }] } : null };
+    };
+  }
+
+  for (const [reported, requiredPairs, optionalPairs = []] of [
+    [[], []],
+    [[{ ...lint, status: "IN_PROGRESS", conclusion: null }], [], ["lint:pending"]],
+    [[lint], [], ["lint:pass"]],
+    [[unit, lint], ["unit:pass"], ["lint:pass"]], // required build has not reported
+    [[{ ...unit, conclusion: "FAILURE" }, build, lint], ["build:pending", "unit:fail"], ["lint:pass"]],
+    [[{ ...unit, conclusion: "CANCELLED" }, build, lint], ["build:pending", "unit:cancel"], ["lint:pass"]],
+    [[unit, built, { ...lint, status: "QUEUED", conclusion: null }], ["build:pass", "unit:pass"], ["lint:pending"]],
+    [[unit, built, { ...lint, conclusion: "FAILURE" }], ["build:pass", "unit:pass"], ["lint:fail"]],
+    [[unit, built, lint], ["build:pass", "unit:pass"], ["lint:pass"]],
+    [null, []],
+    [[legacy, { ...lint, conclusion: "SKIPPED" }], ["other:fail"], ["lint:skipping"]],
+    [[{ ...legacy, state: "EXPECTED" }, { ...unit, conclusion: "NEUTRAL" }], ["other:pending", "unit:skipping"]],
+    [[{ ...unit, conclusion: null }], ["unit:unknown"]]
+  ]) {
+    respond(reported);
+    const pages = await read();
+    assert.equal(pages.length, 1);
+    assert.equal(calls.length, reported ? 1 : 0);
+    const [page] = pages;
+    assert.equal(page.id, snapshot.id);
+    assert.equal(page.oid, headRefOid);
+    assert.equal(page.total, reported?.length ?? 0);
+    assert.equal(page.pageInfo.hasNextPage, false);
+    const pairs = flag => page.checks.filter(row => row.isRequired === flag)
+      .map(({ name, bucket }) => `${name}:${bucket}`).sort();
+    assert.deepEqual(pairs(true), requiredPairs);
+    assert.deepEqual(pairs(false), optionalPairs);
+  }
+
+  const many = Array.from({ length: 100 }, (_, i) => check("step" + i, "COMPLETED", "SUCCESS", false));
+  respond([...many, legacy]);
+  const [first, last] = await read(2);
+  assert.deepEqual(calls, [undefined, "next"]);
+  assert.equal(first.total, 101);
+  assert.equal(first.pageInfo.hasNextPage, true);
+  assert.equal(first.checks[0].appId, 42);
+  assert.equal(first.checks[0].link, unit.detailsUrl);
+  assert.deepEqual(last.checks, [{
+    name: legacy.context, state: "ERROR", bucket: "fail", id: legacy.id,
+    isRequired: true, link: legacy.targetUrl, appId: null
+  }]);
+  assert.equal(last.pageInfo.hasNextPage, false);
+
+  // A changed tip must be visible even if the required result is on a later page.
+  respond([...many, unit], "f".repeat(40));
+  const changed = await read(2);
+  assert.notEqual(changed[0].oid, changed[1].oid);
+  respond([...many, { ...unit, isRequired: null }]);
+  await assert.rejects(read, /isRequired|incomplete CI response/);
 
   // Queue membership and a covering request can change independently on the same head.
   const lifecycle = await readFile(new URL("../references/pr-lifecycle.md", skills), "utf8");
@@ -180,8 +261,15 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
     [true, entry, request], [true, entry, null], [true, null, null],
     [true, null, covering, stack], [true, entry, covering, stack]
   ]) {
-    lifecycleNode = { ...pr, state: "OPEN", isMergeQueueEnabled, mergeQueueEntry, autoMergeRequest };
-    const { id, ...expected } = lifecycleNode;
+    const { id, headRepository, ...identity } = pr;
+    const expected = {
+      ...identity, headRepository: { nameWithOwner: headRepository.nameWithOwner },
+      state: "OPEN", isMergeQueueEnabled, mergeQueueEntry, autoMergeRequest
+    };
+    node = (args) => args.id !== id ? null : {
+      ...expected, autoMergeRequest: ({ includeStack }) =>
+        autoMergeRequest === covering && !includeStack ? null : autoMergeRequest
+    };
     const { stdout } = await exec("gh", [
       "api", "graphql", "--hostname", new URL(pr.url).hostname, "-f", `id=${id}`, "-f", `query=${query}`
     ], { env, cwd, timeout: 5000 });
