@@ -22,8 +22,9 @@ For status use [pr-check](../pr-check/SKILL.md), for a verdict alone use
 Resolve the PR URL, target repository and branch, head repository and branch, `headRefOid`,
 and intended closing issues. Identify the exact submitted diff by merge base or full diff digest.
 Apply the [PR lifecycle](../../references/pr-lifecycle.md) on entry, after waits or writes,
-and before acting. Only a confirmed open, unscheduled PR on the writable path permits
-writes or a passing result. Otherwise report the state and any findings read-only.
+and before acting. Only a writable PR permits writes or a passing result. Auto-merge alone
+does not suspend authorized fixes or review. On queue entry or closure, stop the loop and
+return the state and findings read-only, even before both rounds finish.
 Stop for direction on a changed target or unexpected scope, even with the same head.
 
 Read repository guidance and take a [pr-check snapshot](../pr-check/SKILL.md) (full for the

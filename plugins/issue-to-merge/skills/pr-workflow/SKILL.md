@@ -63,9 +63,10 @@ work before an independent requirement and reuse this checkout without adding a 
   Otherwise resume at the earliest unverified stage.
 
 For an existing PR, apply the [PR lifecycle](../../references/pr-lifecycle.md) before choosing
-a stage. Only an open, unscheduled PR may enter repair or a review that writes. Hand an active
-request to `pr-merge` with merge approval; otherwise report it read-only. On resume after a
-merge, verify the original attempt before recording delivery; never restart it as new work.
+a stage. Resume ordinary work on a writable PR even with auto-merge active. If the PR is
+queued or terminal at any stage, stop updates. With merge approval, return that state and
+the original attempt evidence to `pr-merge` for observation or delivery verification;
+otherwise report it read-only. Never restart a merged PR as new work.
 
 ### 2. Select An Implementation Issue Or Planning Parent
 
@@ -128,9 +129,9 @@ With explicit merge approval, pass both rounds' evidence, the final review resul
 outstanding gates to [pr-merge](../pr-merge/SKILL.md). It owns waiting, conflict recovery,
 final verdict publication before admission, and delivery. On resume or handoff, match the PR,
 target, head and diff to the review evidence; a SHA or verdict alone is insufficient.
-Follow the lifecycle for scheduled or terminal PRs.
+An existing auto-merge request does not authorize a second submission.
 
-If the monitor returns an open, unscheduled PR with new actionable findings or missing or
+If the monitor returns a writable PR with new actionable findings or missing or
 invalidated review evidence (including after a rebase), return to step 6 with those findings.
 Resume the same merge attempt only after its blocker changes. Stop on retargeting, unexpected
 scope, or a blocker requiring human action. Never start a second monitor or retry an unchanged

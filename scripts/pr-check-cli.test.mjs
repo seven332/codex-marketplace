@@ -42,7 +42,7 @@ async function cliFixture(t) {
   return { server, env, cwd: dir };
 }
 
-test("documented CI snapshots return only the selected PR's reported checks without waiting", cliOptions, async (t) => {
+test("documented snapshots isolate the selected PR's checks and lifecycle", cliOptions, async (t) => {
   const { server, env, cwd } = await cliFixture(t);
   const check = (name, status, conclusion, isRequired) => ({
     __typename: "CheckRun", name, status, conclusion, isRequired,
@@ -55,6 +55,7 @@ test("documented CI snapshots return only the selected PR's reported checks with
   const forkOnly = check("fork-only", "COMPLETED", "SUCCESS", true);
   const headRefOid = "1234567890abcdef1234567890abcdef12345678";
   let baseRefOid = "a".repeat(40);
+  let lifecycleNode;
   let rows = [];
   let reads = 0;
   server.on("request", async (req, res) => {
@@ -69,6 +70,13 @@ test("documented CI snapshots return only the selected PR's reported checks with
       const contexts = { nodes, pageInfo: { hasNextPage: false } };
       const commit = { oid: headRefOid, statusCheckRollup: { contexts } };
       data = { node: { statusCheckRollup: { nodes: [{ commit }] } } };
+    } else if (lifecycleNode && variables.id === "PR_upstream") {
+      // Omitted selections differ from null. The fixture request covers the PR via its stack.
+      const fields = new Set(query.match(/\w+/g));
+      const selected = Object.entries(lifecycleNode).filter(([key]) => fields.has(key));
+      const node = Object.fromEntries(selected);
+      if (!/autoMergeRequest\s*\(\s*includeStack:\s*true\s*\)/.test(query)) delete node.autoMergeRequest;
+      data = { node };
     } else if (query.includes("pullRequest(")) {
       const { owner, repo, pr_number: number } = variables;
       const exists = ["upstream", "fork"].includes(owner) && repo === "project" && number === 7;
@@ -133,16 +141,36 @@ test("documented CI snapshots return only the selected PR's reported checks with
   const views = examples.filter(([, , op]) => op === "view");
   assert.equal(views.length, 1);
   const [bin, ...args] = views[0];
+  let snapshot;
   for (const tip of [baseRefOid, "b".repeat(40)]) {
     baseRefOid = tip;
     const { stdout } = await exec(bin, args, { env, cwd, timeout: 5000 });
-    const snapshot = JSON.parse(stdout);
+    snapshot = JSON.parse(stdout);
+    assert.equal(snapshot.id, "PR_upstream");
     assert.equal(snapshot.url, prUrl);
     assert.equal(snapshot.baseRefName, "main");
     assert.equal(snapshot.baseRefOid, tip);
     assert.equal(snapshot.headRepository.nameWithOwner, "fork/project");
     assert.equal(snapshot.headRefName, "feature");
     assert.equal(snapshot.headRefOid, headRefOid);
+  }
+
+  // Queue membership and a covering request can change independently on the same head.
+  const lifecycle = await readFile(new URL("../references/pr-lifecycle.md", skills), "utf8");
+  const query = lifecycle.match(/^```graphql\r?\n([\s\S]*?)^```/m)?.[1];
+  assert.ok(query, "missing lifecycle query");
+  const { id, ...refs } = snapshot;
+  const request = { enabledAt: "2025-01-01T00:00:00Z" };
+  const entry = { id: "Q7" };
+  for (const [isMergeQueueEnabled, mergeQueueEntry, autoMergeRequest] of [
+    [false, null, request], [true, null, null], [true, null, request],
+    [true, entry, request], [true, entry, null], [true, null, null]
+  ]) {
+    lifecycleNode = { ...refs, state: "OPEN", isMergeQueueEnabled, mergeQueueEntry, autoMergeRequest };
+    const { stdout } = await exec("gh", [
+      "api", "graphql", "--hostname", new URL(prUrl).hostname, "-f", `id=${id}`, "-f", `query=${query}`
+    ], { env, cwd, timeout: 5000 });
+    assert.deepEqual(JSON.parse(stdout).data.node, lifecycleNode);
   }
 });
 

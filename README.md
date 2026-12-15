@@ -75,7 +75,7 @@ GitHub command payloads use `tmp/` and are removed after use.
 npm test
 ```
 
-The suite also runs the CI snapshots and verifies issue command destinations from a fork
+The suite also runs the CI and PR lifecycle queries and verifies issue command destinations from a fork
 with a real `gh` against a local test server. These tests require `gh` on Linux/macOS CI;
 they skip locally if `gh` is unavailable. They do not contact GitHub or exercise a live merge queue.
 
@@ -115,7 +115,8 @@ same validation in GitHub Actions.
   permissions still apply; standalone sync requires an existing checkout, and read-only review
   does not gain publication authority.
   PR operations share a [lifecycle](plugins/issue-to-merge/references/pr-lifecycle.md):
-  scheduled PRs are observed, not rewritten.
+  queued PRs are read-only. Auto-merge alone allows otherwise authorized updates, including
+  a requested rebase while CI is pending or failing, but never a duplicate merge or enqueue.
   [pr-check](plugins/issue-to-merge/skills/pr-check/SKILL.md) reports CI, feedback and
   merge blockers without writing. It watches CI only on request.
   [pr-review](plugins/issue-to-merge/skills/pr-review/SKILL.md) reviews once without editing

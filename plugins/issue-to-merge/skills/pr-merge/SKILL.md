@@ -17,16 +17,15 @@ An event only wakes the observer: read on attach, reconnect, and after each boun
 Give progress updates; an unchanged interval is not a blocker.
 
 - **Merged or closed:** go directly to [Delivery](#delivery). Never submit again.
-- **Scheduled:** monitor read-only, even if the head changes or a gate fails. Take a full
+- **Queued, with or without auto-merge:** monitor read-only even on drift or failure. Take a full
   [pr-check snapshot](../pr-check/SKILL.md) and inspect existing review evidence.
   Report unmet gates or scope drift alongside the scheduling state; do not publish a review,
-  repair, or run a checks-only watch. Keep waiting while the request is active. If it
-  disappears, diagnose the attempt before taking another action. Never disarm auto-merge to repair.
-- **Open and unscheduled:** evaluate the gates below together. Surface a known blocker before
-  waiting for pending CI. If only CI or a transient mergeability calculation is pending, wait
-  here and observe the whole PR again; a PR can merge, close, or enter the queue during that wait.
+  repair, or run a checks-only watch. Keep waiting while queued. Diagnose removal before acting.
+- **Open and not queued:** evaluate the gates below together, even with auto-merge active.
+  Surface known blockers before waiting for pending CI. If only CI or a transient mergeability
+  calculation is pending, wait here and observe the whole PR again. Never disarm auto-merge to repair.
 
-## Open And Unscheduled
+## Open And Not Queued
 
 These are gates on submission, not sequential waits. Inspect all relevant evidence before choosing
 repair, recovery, waiting, or submission. Return the reason and head when the caller must act.
@@ -35,8 +34,10 @@ repair, recovery, waiting, or submission. Return the reason and head when the ca
    implementation issue when it should close; standalone and intentionally non-closing PRs need
    no such link. Paginate closing links and relevant commits as needed. On the default branch
    include closing keywords in messages the chosen strategy will land (for squash, the final
-   message). Recheck even on the same head. Return incorrect PR links to `pr-submit`;
-   unreconciled scope blocks merge or enqueue.
+   message). For active auto-merge inspect `mergeMethod`, `commitHeadline` and `commitBody`
+   on the request; use queue policy for queue-controlled values and verify what actually
+   landed at delivery. Recheck even on the same head. Return incorrect PR links to
+   `pr-submit`; unreconciled scope blocks merge or enqueue.
 2. Use one full [pr-check snapshot](../pr-check/SKILL.md) for CI, approvals, actionable feedback
    and mergeability. Incomplete evidence blocks admission. In `pr-workflow`, keep the
    [review loop's CI scope](../pr-review-fix/SKILL.md#wait-or-hand-off) through admission,
@@ -57,7 +58,9 @@ repair, recovery, waiting, or submission. Return the reason and head when the ca
    [publish or reuse the confirmed result](../pr-review/SKILL.md#publish-a-completed-review)
    without another review. Require the latest trusted verdict for this change to be `lgtm`.
 6. Refresh lifecycle, identity, scope and gates immediately before admission. If anything
-   changed, observe again. Submit once with the PR node ID and the reviewed SHA as `expectedHeadOid`:
+   changed, observe again. **While auto-merge is active**, monitor it without submitting.
+   Otherwise, only if the lifecycle permits a new attempt, submit once with the PR node ID
+   and the reviewed SHA as `expectedHeadOid`:
    - **Queue required:** use `enqueuePullRequest` if eligible for entry; merge-group-only checks
      run after entry. Leave the strategy and branch alone.
    - **Direct:** use `mergePullRequest` with the allowed repository-preferred `mergeMethod`

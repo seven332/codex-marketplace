@@ -34,8 +34,9 @@ never mix unrelated earlier commits or stashed changes into an independent requi
    - If on the intended target branch with local changes, create a feature branch named
      `<type>/<short-description>` before committing.
    - If the branch has an open PR, update it only on the writable path of the
-     [PR lifecycle](../../references/pr-lifecycle.md). Recheck immediately before pushing the head
-     or editing its body; report a scheduled or unverified request instead of modifying it.
+     [PR lifecycle](../../references/pr-lifecycle.md), including when auto-merge alone is active.
+     Recheck before and after pushing the head or editing the body. Stop on queue entry,
+     closure or unverified state, even between the push and the body edit.
    - If the branch belongs to a closed or merged PR, stop and ask whether to reopen it or create a
      new branch. Do not silently reuse completed PR state.
 4. Confirm that the validation required by repository guidance passed for the exact current
