@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -78,6 +78,43 @@ async function cliFixture(t) {
   await new Promise((resolve, reject) => { server.once("error", reject); server.listen(socket, resolve); });
   return { server, env, cwd: dir };
 }
+
+test("local review covers the submitted objects from a subdirectory", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "pr-review-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const env = { PATH: process.env.PATH, HOME: root, GIT_CONFIG_NOSYSTEM: "1" };
+  const git = async (...args) => (await exec("git", args, { cwd: root, env })).stdout.trim();
+  await git("init", "-q");
+  const commit = async (message, ...parents) => git("-c", "user.name=fixture", "-c", "user.email=test@example.invalid",
+    "commit-tree", await git("write-tree"), "-m", message, ...parents);
+  const base = await commit("base");
+  await mkdir(join(root, "nested"));
+  await writeFile(join(root, "outside"), "root change\n");
+  await writeFile(join(root, "nested", "inside"), "nested change\n");
+  await git("add", "outside", "nested/inside");
+  const head = await commit("head", "-p", base);
+
+  const md = await readFile(new URL("pr-review/SKILL.md", skills), "utf8");
+  const commands = [...md.matchAll(/`git ([^`\n]+<head-oid>[^`\n]*)`/g)].map(match => match[1]);
+  const run = (placeholder, oid) => {
+    const command = commands.find(line => line.includes(placeholder));
+    assert.ok(command, `missing review command for ${placeholder}`);
+    const args = command.replace(placeholder, oid).replace("<head-oid>", head).split(/\s+/);
+    return git("-C", "nested", "-c", "diff.relative=true", "-c", "diff.external=false", ...args);
+  };
+  const review = async () => {
+    const mergeBase = await run("<base-oid>", base);
+    assert.equal(mergeBase, base);
+    return run("<merge-base>", mergeBase);
+  };
+  const patch = await review();
+  assert.match(patch, /^:.*\tnested\/inside$/m);
+  assert.match(patch, /^:.*\toutside$/m);
+  assert.match(patch, /^\+root change$/m);
+  assert.match(patch, /^\+nested change$/m);
+  await git("replace", head, base);
+  assert.equal(await review(), patch, "local replacements must not change the reviewed objects");
+});
 
 test("documented snapshots isolate the selected PR's checks and lifecycle", cliOptions, async (t) => {
   const { server, env, cwd } = await cliFixture(t);
