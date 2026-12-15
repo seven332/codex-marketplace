@@ -1,0 +1,4 @@
+interface:
+  display_name: "PR Review and Fix"
+  short_description: "Review and fix a PR or address specific feedback or CI."
+  default_prompt: "Use $pr-review-fix to review and fix this PR, check CI and feedback, and track unrelated issues without merging."

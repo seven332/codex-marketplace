@@ -38,7 +38,7 @@ receipts under `<codex-work>/state/issue-to-merge/`. Do not use operating-system
      or otherwise unbounded work queue. Re-evaluate eligible issues after every merge.
 2. Establish durable delivery context. For a parent-bound loop, fetch:
    ```bash
-   gh issue view <parent-issue> \
+   gh issue view <parent-issue-url> \
      --json number,title,body,state,stateReason,closedAt,updatedAt,labels,comments,parent,subIssues,subIssuesSummary,blockedBy,blocking,url
    ```
    Inspect the retained Plan Phase, fingerprint-bound phase-local state, child states, native
@@ -46,8 +46,9 @@ receipts under `<codex-work>/state/issue-to-merge/`. Do not use operating-system
    when it covers the current challenged plan, accepted slice set, and verified evidence; it is not valid
    merely because it is the newest comment. Never recreate a slice or restart a merged iteration
    because local context was lost.
-   For an open parent lacking a valid challenged direction, run framing, planning, and the plan
-   checkpoint before selecting a child. For a closed parent, first inspect completion read-only.
+   For an open parent lacking a valid challenged direction, use [issue-plan](../issue-plan/SKILL.md)
+   before selecting a child. Require plan-ready framing and a current `plan:proceed`; stop
+   on unresolved decisions. For a closed parent, first inspect completion read-only.
    If accepted work is incomplete or recorded completion is invalid, automatically reopen only
    after verifying the latest close event against the agent-close receipt rule. Verify `OPEN`,
    invalidate completion, and return to the affected checkpoints. Missing receipts, a manual
@@ -56,21 +57,23 @@ receipts under `<codex-work>/state/issue-to-merge/`. Do not use operating-system
    completion gate needs no new comment or other mutation.
 3. Select the next iteration:
    - In parent-bound mode, use `issue-select` to choose an open, unblocked child whose prerequisites
-     are complete. Materialize another supported slice only when no existing child represents it.
+     are complete. This loop authorizes creating and linking missing, justified children of the
+     verified parent. Reuse existing children and only materialize slices not yet represented.
      Stay within the parent objective; a higher-priority unrelated issue is not a valid substitute.
-   - In repository-queue mode, select the best eligible PR-sized issue across the requested scope.
+   - In repository-queue mode, use `issue-select` across the requested scope, not just personal
+     issues unless specified.
    - Resume a child's existing open PR before selecting a new sibling. Keep iterations sequential
      unless the user explicitly requests a parallel delivery strategy and the slices are genuinely
      independent.
    - In parent-bound mode, if no child is ready but parent acceptance criteria remain unmet,
      identify whether a missing slice, unresolved dependency, or human decision explains the gap.
      Do not declare completion from an empty child list alone.
-4. For each iteration, run `pr-workflow` for exactly one PR-sized implementation issue with merge
-   approval supplied by this loop invocation. Do not bypass planning, challenge, implementation,
-   current-head review, feedback, CI, or merge-state checks. Ensure the PR closes only that
-   implementation issue, not its delivery parent.
-5. Fix recoverable in-scope problems inside the same iteration and repeat the current-head review
-   loop. Stop when the workflow needs a material human decision or cannot merge the current PR.
+4. For each iteration, run `pr-workflow` for exactly one PR-sized implementation issue. Pass
+   loop ownership of parent progress and this iteration's merge approval. Do not bypass
+   planning, challenge, implementation, current-head review, feedback, CI or merge-state checks.
+   Ensure the PR closes only that implementation issue, not its delivery parent.
+5. Keep repairs inside the current `pr-workflow` iteration. Stop when it needs a material human
+   decision or cannot merge the current PR; do not start another repair loop.
 6. Advance only when `pr-workflow` returns **delivered** for this implementation issue. Do not
    infer success from the queue, merge the PR again, or repeat the owner's branch sync.
    - Re-fetch the implementation issue and confirm its acceptance criteria, parent, dependencies,

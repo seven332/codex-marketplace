@@ -1,4 +1,0 @@
-interface:
-  display_name: "My Issues"
-  short_description: "Prioritize my current repository issues."
-  default_prompt: "Use $my-issues to list and prioritize my open issues in this repository."

@@ -26,9 +26,11 @@ request, investigation, or task.
 3. Draft an issue title using a Conventional Commit-style prefix when appropriate:
    - `feat:`, `bug:`, `docs:`, `refactor:`, `test:`, `chore:`, `perf:`
    - Use lowercase description and no trailing period.
-4. Resolve the current GitHub user and stop if it cannot be determined:
+4. Resolve `ISSUE_REPO` (`[HOST/]OWNER/REPO`) and its `ISSUE_HOST` from the request or caller.
+   Use the PR's base repository for follow-ups, not the checkout's fork. Scope label and
+   duplicate searches to the same repository. Stop if the destination or user is unclear.
    ```bash
-   CURRENT_USER=$(gh api user --jq '.login')
+   CURRENT_USER=$(gh api user --hostname "$ISSUE_HOST" --jq '.login')
    ```
    Assign every newly created issue to this user. Do not treat authorship as a substitute for
    assignment.
@@ -54,21 +56,15 @@ request, investigation, or task.
    Immediately before creating a linked issue, re-fetch the parent and native prerequisites,
    require `OPEN`, and verify they still support this exact slice and dependency direction.
    ```bash
-   # Without labels
-   gh issue create --title "<title>" --body-file "$ISSUE_BODY_FILE" --assignee "$CURRENT_USER"
-
-   # With selected labels
-   gh issue create --title "<title>" --body-file "$ISSUE_BODY_FILE" \
-     --assignee "$CURRENT_USER" --label "<label-1>,<label-2>"
-
-   # As a delivery slice; omit --blocked-by when it has no open prerequisite
-   gh issue create --title "<title>" --body-file "$ISSUE_BODY_FILE" \
-     --assignee "$CURRENT_USER" --parent <parent-issue> \
-     --blocked-by <prerequisite-issue-numbers>
+   gh issue create -R "$ISSUE_REPO" --title "<title>" --body-file "$ISSUE_BODY_FILE" --assignee "$CURRENT_USER"
    ```
-8. Verify GitHub recorded the assignment and any intended relationships:
+   Append `--label "<label-1>,<label-2>"` for selected labels. For a delivery slice, include
+   `--parent <parent-issue>` and, only for open prerequisites, `--blocked-by <numbers>`.
+8. Verify the returned URL belongs to `ISSUE_REPO` and use it for all further operations.
+   If the response is lost, reconcile against that repository before retrying. Stop if
+   creation is uncertain. Check assignment and any intended relationships:
    ```bash
-   gh issue view <issue-number> --json number,url,state,assignees,parent,blockedBy
+   gh issue view <issue-url> --json number,url,state,assignees,parent,blockedBy
    ```
    Repair a missing current-user assignment or authorized relationship only after rechecking the
    affected issues are open. If one closed during creation, stop further writes and report the

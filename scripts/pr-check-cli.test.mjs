@@ -8,19 +8,21 @@ import test from "node:test";
 import { promisify } from "node:util";
 
 const exec = promisify(execFile);
-const skill = new URL("../plugins/issue-to-merge/skills/pr-check/SKILL.md", import.meta.url);
+const skills = new URL("../plugins/issue-to-merge/skills/", import.meta.url);
 const prUrl = "https://github.com/upstream/project/pull/7";
 
-test("documented CI snapshots return only the selected PR's reported checks without waiting", {
+const cliOptions = {
   skip: process.platform === "win32" && "fixture uses a Unix-domain socket"
-}, async (t) => {
+};
+
+async function cliFixture(t) {
   // Exercise a private directory longer than a Unix socket address, even with a short TMPDIR.
   const dir = await mkdtemp(join(tmpdir(), `pr-check-${"x".repeat(108)}`));
   const originalCwd = process.cwd();
-  let server;
+  const server = createServer();
   t.after(async () => {
     try {
-      if (server?.listening) await new Promise((resolve) => server.close(resolve));
+      if (server.listening) await new Promise((resolve) => server.close(resolve));
     } finally {
       process.chdir(originalCwd);
       await rm(dir, { recursive: true, force: true });
@@ -36,6 +38,12 @@ test("documented CI snapshots return only the selected PR's reported checks with
     GH_TELEMETRY: "false", GH_NO_UPDATE_NOTIFIER: "1", GH_PROMPT_DISABLED: "1", GH_PAGER: "cat",
     HTTPS_PROXY: "http://127.0.0.1:1", HTTP_PROXY: "http://127.0.0.1:1"
   };
+  await new Promise((resolve, reject) => { server.once("error", reject); server.listen(socket, resolve); });
+  return { server, env, cwd: dir };
+}
+
+test("documented CI snapshots return only the selected PR's reported checks without waiting", cliOptions, async (t) => {
+  const { server, env, cwd } = await cliFixture(t);
   const check = (name, status, conclusion, isRequired) => ({
     __typename: "CheckRun", name, status, conclusion, isRequired,
     startedAt: "2025-01-01T00:00:00Z", detailsUrl: "https://example.invalid/run"
@@ -43,10 +51,13 @@ test("documented CI snapshots return only the selected PR's reported checks with
   const unit = check("unit", "COMPLETED", "SUCCESS", true);
   const lint = check("lint", "COMPLETED", "SUCCESS", false);
   const build = check("build", "IN_PROGRESS", null, true);
+  const built = { ...build, status: "COMPLETED", conclusion: "SUCCESS" };
   const forkOnly = check("fork-only", "COMPLETED", "SUCCESS", true);
+  const headRefOid = "1234567890abcdef1234567890abcdef12345678";
+  let baseRefOid = "a".repeat(40);
   let rows = [];
   let reads = 0;
-  server = createServer(async (req, res) => {
+  server.on("request", async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const { query = "", variables = {} } = JSON.parse(Buffer.concat(chunks).toString() || "{}");
@@ -56,12 +67,17 @@ test("documented CI snapshots return only the selected PR's reported checks with
       const nodes = { PR_upstream: rows, PR_fork: [forkOnly] }[variables.id];
       if (!nodes) return res.writeHead(404).end("unknown fixture PR");
       const contexts = { nodes, pageInfo: { hasNextPage: false } };
-      const commit = { oid: "1234567890abcdef1234567890abcdef12345678", statusCheckRollup: { contexts } };
+      const commit = { oid: headRefOid, statusCheckRollup: { contexts } };
       data = { node: { statusCheckRollup: { nodes: [{ commit }] } } };
     } else if (query.includes("pullRequest(")) {
       const { owner, repo, pr_number: number } = variables;
       const exists = ["upstream", "fork"].includes(owner) && repo === "project" && number === 7;
-      data = { repository: { pullRequest: exists ? { id: `PR_${owner}`, number, headRefName: "feature" } : null } };
+      const pullRequest = {
+        id: `PR_${owner}`, number, url: `https://github.com/${owner}/project/pull/7`,
+        baseRefName: "main", baseRefOid, headRefName: "feature", headRefOid,
+        headRepository: { nameWithOwner: "fork/project" }
+      };
+      data = { repository: { pullRequest: exists ? pullRequest : null } };
     } else if (query.includes("__type")) {
       data = Object.fromEntries([...query.matchAll(/(\w+)\s*:\s*__type\(/g)].map(([, name]) => [name, { fields: [] }]));
     } else {
@@ -70,32 +86,36 @@ test("documented CI snapshots return only the selected PR's reported checks with
     }
     res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ data }));
   });
-  await new Promise((resolve, reject) => { server.once("error", reject).listen(socket, resolve); });
 
   // Exercise the shipped interface, not a second implementation of its decision rules.
-  // Run only the one-shot read command as argv. No shell, credentials, live PR or event subscription.
-  const md = await readFile(skill, "utf8");
+  // Run only one-shot reads as argv. No shell, credentials, live PR or event subscription.
+  const md = await readFile(new URL("pr-check/SKILL.md", skills), "utf8");
   const examples = [...md.matchAll(/^```bash\r?\n([\s\S]*?)^```/gm)]
-    .flatMap(([, block]) => block.trim().split(/\r?\n/));
-  const commands = examples.map((line) => line.trim().split(/\s+/)).filter(([bin, group, op]) =>
-    bin === "gh" && group === "pr" && op === "checks");
+    .flatMap(([, block]) => block.trim().split(/\r?\n/))
+    .map((line) => line.trim().split(/\s+/).map((arg) => arg === "<pr-url>" ? prUrl : arg))
+    .filter(([bin, group]) => bin === "gh" && group === "pr");
+  const commands = examples.filter(([, , op]) => op === "checks");
   for (const wantRequired of [true, false]) {
     const selected = commands.filter((args) => args.includes("--required") === wantRequired);
     assert.equal(selected.length, 1, "expected one documented snapshot for this filter");
-    const [bin, ...args] = selected[0].map((arg) => arg === "<pr-url>" ? prUrl : arg);
-    for (const [reported, requiredPairs] of [
+    const [bin, ...args] = selected[0];
+    for (const [reported, requiredPairs, optionalPairs = []] of [
       [[], []],
-      [[lint], []],
-      [[unit, lint], ["unit:pass"]], // base policy also requires build, which has not reported
-      [[{ ...unit, conclusion: "CANCELLED" }, build, lint], ["build:pending", "unit:cancel"]],
-      [[unit, { ...build, status: "COMPLETED", conclusion: "SUCCESS" }, lint], ["build:pass", "unit:pass"]]
+      [[{ ...lint, status: "IN_PROGRESS", conclusion: null }], [], ["lint:pending"]],
+      [[lint], [], ["lint:pass"]],
+      [[unit, lint], ["unit:pass"], ["lint:pass"]], // required build has not reported
+      [[{ ...unit, conclusion: "FAILURE" }, build, lint], ["build:pending", "unit:fail"], ["lint:pass"]],
+      [[{ ...unit, conclusion: "CANCELLED" }, build, lint], ["build:pending", "unit:cancel"], ["lint:pass"]],
+      [[unit, built, { ...lint, status: "QUEUED", conclusion: null }], ["build:pass", "unit:pass"], ["lint:pending"]],
+      [[unit, built, { ...lint, conclusion: "FAILURE" }], ["build:pass", "unit:pass"], ["lint:fail"]],
+      [[unit, built, lint], ["build:pass", "unit:pass"], ["lint:pass"]]
     ]) {
       rows = reported;
       reads = 0;
-      const expected = !wantRequired && rows.includes(lint) ? [...requiredPairs, "lint:pass"] : requiredPairs;
+      const expected = wantRequired ? requiredPairs : [...requiredPairs, ...optionalPairs];
       let output;
       try {
-        output = (await exec(bin, args, { env, cwd: dir, timeout: 5000 })).stdout;
+        output = (await exec(bin, args, { env, cwd, timeout: 5000 })).stdout;
       } catch (error) {
         if (error.code === "ENOENT" && !process.env.CI) return t.skip("GitHub CLI is not installed");
         // Some versions signal pending/failed checks with a nonzero exit but still return rows.
@@ -106,6 +126,74 @@ test("documented CI snapshots return only the selected PR's reported checks with
       assert.equal(reads, 1, "a CI snapshot must not wait on other jobs");
       const actual = JSON.parse(output).map(({ name, bucket }) => `${name}:${bucket}`).sort();
       assert.deepEqual(actual, expected.toSorted());
+    }
+  }
+
+  // A base advance can invalidate the CI snapshot even when the PR head is unchanged.
+  const views = examples.filter(([, , op]) => op === "view");
+  assert.equal(views.length, 1);
+  const [bin, ...args] = views[0];
+  for (const tip of [baseRefOid, "b".repeat(40)]) {
+    baseRefOid = tip;
+    const { stdout } = await exec(bin, args, { env, cwd, timeout: 5000 });
+    const snapshot = JSON.parse(stdout);
+    assert.equal(snapshot.url, prUrl);
+    assert.equal(snapshot.baseRefName, "main");
+    assert.equal(snapshot.baseRefOid, tip);
+    assert.equal(snapshot.headRepository.nameWithOwner, "fork/project");
+    assert.equal(snapshot.headRefName, "feature");
+    assert.equal(snapshot.headRefOid, headRefOid);
+  }
+});
+
+test("issue examples target upstream and expose PRs returned by issue lookups", cliOptions, async (t) => {
+  const { server, env, cwd } = await cliFixture(t);
+  const targets = [];
+  server.on("request", async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const { query = "", variables = {} } = JSON.parse(Buffer.concat(chunks).toString() || "{}");
+    if (variables.owner) targets.push([variables.owner, variables.name ?? variables.repo]);
+    // Even /issues/7 can resolve to an open PR. The snapshot must expose the returned URL.
+    if (query.includes("issueOrPullRequest(") && variables.number === 7) {
+      const issue = { __typename: "PullRequest", id: "PR_upstream", number: 7, state: "OPEN", url: prUrl };
+      const data = { repository: { hasIssuesEnabled: true, issue } };
+      return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ data }));
+    }
+    // Reject list/create lookups and any writes.
+    res.writeHead(403).end("fixture denied");
+  });
+
+  const repo = "upstream/project";
+  const inputs = new Map([
+    ['"$ISSUE_REPO"', repo], ['"$CURRENT_USER"', "reporter"], ["<user>", "reporter"],
+    ['"<title>"', "Example"], ['"$ISSUE_BODY_FILE"', "config.yml"],
+    ["<issue-number>", "7"], ["<issue-url>", `https://github.com/${repo}/issues/7`],
+    ["<parent-issue-url>", `https://github.com/${repo}/issues/7`]
+  ]);
+  const views = [
+    "issue-select", "issue-create", "issue-plan", "issue-implement", "issue-compact", "pr-workflow-loop"
+  ];
+  const cases = [["issue-select", "list"], ["issue-create", "create"], ...views.map((name) => [name, "view"])];
+  for (const [name, action] of cases) {
+    const md = await readFile(new URL(`${name}/SKILL.md`, skills), "utf8");
+    const lines = md.replace(/\\\r?\n\s*/g, " ").split(/\r?\n/).map((s) => s.trim())
+      .filter((s) => s.startsWith(`gh issue ${action} `));
+    assert.ok(lines.length, `missing ${name} ${action} example`);
+    for (const line of lines) {
+      const args = line.split(/\s+/).slice(1).map((arg) => inputs.get(arg) ?? arg);
+      targets.length = 0;
+      const result = await exec("gh", args, { env, cwd, timeout: 5000 }).catch((e) => e);
+      if (result.code === "ENOENT" && !process.env.CI) return t.skip("GitHub CLI is not installed");
+      assert.deepEqual(targets, [["upstream", "project"]], action);
+      if (action === "view") {
+        if (result instanceof Error) throw result;
+        const snapshot = JSON.parse(result.stdout);
+        assert.equal(snapshot.state, "OPEN", name);
+        assert.equal(snapshot.url, prUrl, name);
+      } else {
+        assert.match(result.stderr, /403/, action);
+      }
     }
   }
 });

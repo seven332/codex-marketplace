@@ -1,4 +1,0 @@
-interface:
-  display_name: "PR Self Review"
-  short_description: "Self-review the current PR head until clean."
-  default_prompt: "Use $pr-self-review to review and fix this pull request's current head until every pass is clean."

@@ -46,8 +46,9 @@ description: Rebase the current feature branch onto the latest repository defaul
    git push --no-follow-tags --recurse-submodules=check --force-with-lease="$ref:${OLD_HEAD:?}" \
      "${PUSH_URL:?}" "${REBASED_HEAD:?}:$ref"
    ```
-   This skill request, an authorized `pr-merge`, or an active `pr-workflow`/`pr-workflow-loop`
-   covers the same-branch lease update. On rejection, inspect the remote change instead of
+   This skill request, an authorized `pr-merge`, an active `pr-workflow`/`pr-workflow-loop`,
+   or `pr-review-fix` recovering a confirmed default-target conflict covers the same-branch
+   lease update. On rejection, inspect the remote change instead of
    refreshing the lease just to retry. Verify the published head equals the validated commit;
    a rewritten PR head needs fresh review and CI.
 

@@ -39,7 +39,7 @@ never mix unrelated earlier commits or stashed changes into an independent requi
    - If the branch belongs to a closed or merged PR, stop and ask whether to reopen it or create a
      new branch. Do not silently reuse completed PR state.
 4. Confirm that the validation required by repository guidance passed for the exact current
-   working tree. Reuse fresh results from `issue-implement`, `pr-self-review`, or another immediately
+   working tree. Reuse fresh results from `issue-implement`, `pr-review-fix`, or another immediately
    preceding step; run commands that are missing or stale. If no command is documented, inspect
    package scripts, language tooling, CI, and nearby tests to choose the narrowest credible checks.
 5. Stage only intended files and inspect the staged diff. Commit staged changes with a Conventional
@@ -92,5 +92,5 @@ never mix unrelated earlier commits or stashed changes into an independent requi
 ## Related Skills
 
 - Use `issue-implement` to produce and validate the local changes before submission.
-- Use `pr-self-review` after the submitted PR reflects the latest local changes.
+- Return the verified PR and head to the caller. Submission alone does not start `pr-review-fix`.
 - After explicit merge approval, `pr-merge` owns the final gates and monitoring.

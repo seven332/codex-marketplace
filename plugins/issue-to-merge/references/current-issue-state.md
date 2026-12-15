@@ -16,8 +16,18 @@ working notes local.
 
 ## Open-Issue Write Gate
 
-Read `state` with the issue snapshot. Immediately before each body, title, comment, label,
-assignment, relationship, or close mutation, re-fetch the affected issue and require `OPEN`.
+Bind every issue operation to the request or caller's verified repository
+(`ISSUE_REPO` = `[HOST/]OWNER/REPO`, `ISSUE_HOST` = its hostname). Carry issue URLs across
+steps; use them directly, or pair numbers with `-R "$ISSUE_REPO"`. Scope labels to that
+repository and raw API calls to its host. Never let checkout or fork defaults select a
+different issue. Stop on ambiguous identity or mismatched relationships.
+
+Check the **returned** URL, not just the input or `OPEN` state. Even an `/issues/<number>`
+lookup with `gh issue view` can return a pull request. Require the expected host, repository
+and `/issues/<number>` path; stop on `/pull/` or an unverified identity.
+
+Immediately before each body, title, comment, label, assignment, relationship or close
+mutation, re-fetch the affected issue and verify its identity and `OPEN` state.
 For relationship writes, require both issues to be open; a completed prerequisite can be recorded
 as satisfied context without adding a new blocking relationship. If an issue closes during the
 operation, stop further writes and report the incomplete update. Reading closed issues and their
@@ -26,6 +36,19 @@ completion evidence is allowed. Reopening is allowed only under the agent-close 
 This gate limits existing authority; it does not authorize issue edits, cleanup, closing, or
 reopening by itself. An active issue-planning/update workflow authorizes normal maintenance of its
 own generated content. An analysis-only invocation does not publish or clean up GitHub content.
+
+For workflow waits, `codex-pending` is a visual signal, never approval. Check the repository
+and issue labels first. Create the repository label only if missing; add or remove it on the
+open issue only when needed. Verify the result instead of suppressing failures.
+
+```bash
+# Only if the repository label is missing:
+gh label create codex-pending -R "$ISSUE_REPO" --description "Waiting for Codex workflow input" --color FFA500
+# Waiting for input:
+gh issue edit <issue-url> --add-label codex-pending
+# Or, once the wait is resolved:
+gh issue edit <issue-url> --remove-label codex-pending
+```
 
 ## Three Editable Phase Comments
 
@@ -41,7 +64,8 @@ Plan Phase. Use one sanitized `issue-<number>-<slug>` task identity for all thre
 local artifact directory; retain it across title changes. Resolve existing comments by verified
 issue/phase identity, not the latest comment or a newly generated title slug.
 
-Resolve the authenticated identity with `gh api user --jq '.login'`. Trust a phase comment only
+Resolve the authenticated identity with `gh api user --hostname "$ISSUE_HOST" --jq '.login'`.
+Trust a phase comment only
 when `viewerDidAuthor` is true and `author.login` matches that identity, or repository guidance
 names another exact trusted agent producer. Query missing provenance and paginate comments
 through GraphQL. A marker, author association, or account identity alone is insufficient.
@@ -82,8 +106,8 @@ output is distinct from a pending checkpoint outcome; a valid framing result can
 research, but implementation requires all three completed phases.
 
 Read and follow the [work-file contract](repository-work-files.md); prepare exact comment bodies
-in command files. Create with `gh issue comment <issue-number> --body-file <file>` or update with
-`gh api --method PATCH repos/<owner>/<repo>/issues/comments/<comment-id> -F body=@<file>`.
+in command files. Create with `gh issue comment <issue-url> --body-file <file>` or update with
+`gh api --hostname "$ISSUE_HOST" --method PATCH repos/<owner>/<repo>/issues/comments/<comment-id> -F body=@<file>`.
 Immediately before each write, re-fetch the issue and target comment, require `OPEN`, and compare
 the body, all phase contents/state, relationships, and feedback with the analyzed snapshot. After
 each write verify the exact saved result before continuing. A changed snapshot requires
@@ -169,7 +193,8 @@ Verify all retained outputs and recheck affected gates before deleting duplicate
 
 Only then remove verified superseded agent comments. Check exact issue-specific workflow markers
 and provenance before deleting each with
-`gh api --method DELETE repos/<owner>/<repo>/issues/comments/<comment-id>`. Recognized candidates
+`gh api --hostname "$ISSUE_HOST" --method DELETE repos/<owner>/<repo>/issues/comments/<comment-id>`.
+Recognized candidates
 include duplicate `issue-plan:issue-<number>-<slug>:research|options|plan`, standalone
 `issue-state:issue-<number>`,
 `issue-challenge:issue-<number>:framing|plan:<outcome>`,

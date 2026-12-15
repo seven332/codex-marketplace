@@ -18,7 +18,7 @@
   "interface": {
     "displayName": "Issue to Merge",
     "shortDescription": "Manage issues through reviewed, CI-checked, explicitly merged PRs.",
-    "longDescription": "A Codex-native GitHub workflow plugin for issue selection and multi-PR decomposition, pre-plan framing challenge, planning, post-plan solution challenge, implementation, PR submission, current-head self-review and code review, CI checking, human and automated review feedback, explicitly authorized merging, parent delivery tracking, branch rebasing, default-branch synchronization, and issue maintenance.",
+    "longDescription": "Prioritize GitHub issues, challenge requirements and plans, split large deliveries, implement and submit a PR. Check CI and feedback read-only, review once, address specific comments or fix the whole PR. Monitor an explicitly authorized merge, track parent delivery and keep branches up to date.",
     "developerName": "codex-marketplace maintainers",
     "category": "Developer Tools",
     "capabilities": [
@@ -31,7 +31,7 @@
     "defaultPrompt": [
       "Run the full PR workflow for this issue.",
       "Challenge this issue's necessity, scope, risks, and proposed solution.",
-      "Review this pull request and post findings."
+      "Review and fix this PR, check CI and feedback, and track unrelated issues."
     ],
     "brandColor": "#24292F",
     "screenshots": []
