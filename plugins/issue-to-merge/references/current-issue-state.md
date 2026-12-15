@@ -22,8 +22,12 @@ steps; use them directly, or pair numbers with `-R "$ISSUE_REPO"`. Scope labels 
 repository and raw API calls to its host. Never let checkout or fork defaults select a
 different issue. Stop on ambiguous identity or mismatched relationships.
 
-Read `state` with the issue snapshot. Immediately before each body, title, comment, label,
-assignment, relationship, or close mutation, re-fetch the affected issue and require `OPEN`.
+Check the **returned** URL, not just the input or `OPEN` state. Even an `/issues/<number>`
+lookup with `gh issue view` can return a pull request. Require the expected host, repository
+and `/issues/<number>` path; stop on `/pull/` or an unverified identity.
+
+Immediately before each body, title, comment, label, assignment, relationship or close
+mutation, re-fetch the affected issue and verify its identity and `OPEN` state.
 For relationship writes, require both issues to be open; a completed prerequisite can be recorded
 as satisfied context without adding a new blocking relationship. If an issue closes during the
 operation, stop further writes and report the incomplete update. Reading closed issues and their

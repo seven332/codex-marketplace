@@ -146,15 +146,21 @@ test("documented CI snapshots return only the selected PR's reported checks with
   }
 });
 
-test("issue examples target the selected repository even from a fork", cliOptions, async (t) => {
+test("issue examples target upstream and expose PRs returned by issue lookups", cliOptions, async (t) => {
   const { server, env, cwd } = await cliFixture(t);
   const targets = [];
   server.on("request", async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
-    const { variables = {} } = JSON.parse(Buffer.concat(chunks).toString() || "{}");
+    const { query = "", variables = {} } = JSON.parse(Buffer.concat(chunks).toString() || "{}");
     if (variables.owner) targets.push([variables.owner, variables.name ?? variables.repo]);
-    // Reject the initial lookup: no issue creation or other mutation ever succeeds.
+    // Even /issues/7 can resolve to an open PR. The snapshot must expose the returned URL.
+    if (query.includes("issueOrPullRequest(") && variables.number === 7) {
+      const issue = { __typename: "PullRequest", id: "PR_upstream", number: 7, state: "OPEN", url: prUrl };
+      const data = { repository: { hasIssuesEnabled: true, issue } };
+      return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ data }));
+    }
+    // Reject list/create lookups and any writes.
     res.writeHead(403).end("fixture denied");
   });
 
@@ -162,19 +168,32 @@ test("issue examples target the selected repository even from a fork", cliOption
   const inputs = new Map([
     ['"$ISSUE_REPO"', repo], ['"$CURRENT_USER"', "reporter"], ["<user>", "reporter"],
     ['"<title>"', "Example"], ['"$ISSUE_BODY_FILE"', "config.yml"],
-    ["<issue-url>", `https://github.com/${repo}/issues/7`]
+    ["<issue-number>", "7"], ["<issue-url>", `https://github.com/${repo}/issues/7`],
+    ["<parent-issue-url>", `https://github.com/${repo}/issues/7`]
   ]);
-  for (const [name, action] of [["issue-select", "list"], ["issue-create", "create"], ["issue-create", "view"]]) {
+  const views = [
+    "issue-select", "issue-create", "issue-plan", "issue-implement", "issue-compact", "pr-workflow-loop"
+  ];
+  const cases = [["issue-select", "list"], ["issue-create", "create"], ...views.map((name) => [name, "view"])];
+  for (const [name, action] of cases) {
     const md = await readFile(new URL(`${name}/SKILL.md`, skills), "utf8");
-    const lines = md.split(/\r?\n/).map((s) => s.trim()).filter((s) => s.startsWith(`gh issue ${action} `));
-    assert.ok(lines.length, `missing ${action} example`);
+    const lines = md.replace(/\\\r?\n\s*/g, " ").split(/\r?\n/).map((s) => s.trim())
+      .filter((s) => s.startsWith(`gh issue ${action} `));
+    assert.ok(lines.length, `missing ${name} ${action} example`);
     for (const line of lines) {
       const args = line.split(/\s+/).slice(1).map((arg) => inputs.get(arg) ?? arg);
       targets.length = 0;
       const result = await exec("gh", args, { env, cwd, timeout: 5000 }).catch((e) => e);
       if (result.code === "ENOENT" && !process.env.CI) return t.skip("GitHub CLI is not installed");
-      assert.match(result.stderr, /403/, action);
       assert.deepEqual(targets, [["upstream", "project"]], action);
+      if (action === "view") {
+        if (result instanceof Error) throw result;
+        const snapshot = JSON.parse(result.stdout);
+        assert.equal(snapshot.state, "OPEN", name);
+        assert.equal(snapshot.url, prUrl, name);
+      } else {
+        assert.match(result.stderr, /403/, action);
+      }
     }
   }
 });
