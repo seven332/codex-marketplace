@@ -21,7 +21,11 @@ gh pr diff <pr-url>
 ```
 
 Bind the result to the PR, base repository and branch, head ref and SHA, and merge base or
-full diff digest. Follow the [PR lifecycle](../../references/pr-lifecycle.md) and
+full diff digest. Use working-tree files and local tests as evidence only on a clean checkout
+at `headRefOid`. Otherwise inspect the submitted diff and files at that SHA without switching
+branches or disturbing local work.
+
+Follow the [PR lifecycle](../../references/pr-lifecycle.md) and
 [work-file contract](../../references/repository-work-files.md). Require
 `code-quality:code-quality` in **review** mode; if unavailable, stop and ask the user to
 enable it. Cover these six passes in that review of the **whole submitted change**:
@@ -43,8 +47,10 @@ workflow or important missing test) or `P2` (maintainability or cleanup). Choose
 `lgtm` otherwise. Separate independent follow-ups; they alone do not block the verdict.
 
 Recheck the submitted change. Stop on retargeting. Discard stale results and return drift
-to the caller or restart standalone review. Return the reviewed change, evidence, findings
-with impact and recommendation, testing limits and verdict.
+to the caller or restart standalone review. If the full diff or a material risk cannot be
+verified, report the blocker without counting the round or publishing a verdict. Otherwise
+return the reviewed change, evidence, findings with impact and recommendation, testing limits
+and verdict.
 
 ## Publish a completed review
 

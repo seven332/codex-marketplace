@@ -69,10 +69,13 @@ or a verdict alone. Pending CI alone does not invalidate completed rounds.
 ## Wait or hand off
 
 Only wait or hand off after both clean rounds. Refresh CI, feedback, review evidence and
-closing scope. Handle new findings before waiting. Optional failures are informational unless
-they expose a defect. Unknown requirements, blocking feedback (including required thread
-resolution), requested changes, missing required approvals, drafts and unresolved material
-risks do not pass. A Code Review comment is not an approval.
+closing scope. Handle new findings before waiting. Unknown requirements, blocking feedback
+(including required thread resolution), requested changes, missing required approvals,
+drafts and unresolved material risks do not pass. A Code Review comment is not an approval.
+
+For **both paths**, handle failures and blockers first. CI remains pending for an expected
+but unreported required check or any pending PR check, even when none are required. Exclude
+merge-group-only checks. Inspect optional failures for defects; the failure alone does not block.
 
 - **Merge-authorized workflow:** return both rounds' evidence, the unpublished final result
   and outstanding gates to `pr-workflow` for [pr-merge](../pr-merge/SKILL.md). It alone owns
@@ -81,9 +84,8 @@ risks do not pass. A Code Review comment is not an approval.
   [rebase-default-branch](../rebase-default-branch/SKILL.md) within its authority. Never
   rebase a non-default target onto the default branch. If only CI or a transient mergeability
   calculation remains pending, wait in bounded intervals and observe the whole PR again.
-  Include reported checks still running even when none are required. Do not wait for
-  merge-group-only checks. Give updates; return **pending** on no-wait, cancellation or a
-  wait limit while work remains. Once all other gates pass,
+  Give updates; return **pending** on no-wait, cancellation or a wait limit while work
+  remains. Once all other gates pass,
   [publish or reuse the final result](../pr-review/SKILL.md#publish-a-completed-review)
   without another review. Refresh the whole PR again; handle any drift before reporting.
 

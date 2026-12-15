@@ -91,6 +91,7 @@ test("documented CI snapshots return only the selected PR's reported checks with
       [[unit, lint], ["unit:pass"], ["lint:pass"]], // required build has not reported
       [[{ ...unit, conclusion: "FAILURE" }, build, lint], ["build:pending", "unit:fail"], ["lint:pass"]],
       [[{ ...unit, conclusion: "CANCELLED" }, build, lint], ["build:pending", "unit:cancel"], ["lint:pass"]],
+      [[unit, built, { ...lint, status: "QUEUED", conclusion: null }], ["build:pass", "unit:pass"], ["lint:pending"]],
       [[unit, built, { ...lint, conclusion: "FAILURE" }], ["build:pass", "unit:pass"], ["lint:fail"]],
       [[unit, built, lint], ["build:pass", "unit:pass"], ["lint:pass"]]
     ]) {

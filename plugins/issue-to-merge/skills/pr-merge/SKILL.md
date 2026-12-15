@@ -37,11 +37,13 @@ repair, recovery, waiting, or submission. Return the reason and head when the ca
    include closing keywords in messages the chosen strategy will land (for squash, the final
    message). Recheck even on the same head. Return incorrect PR links to `pr-submit`;
    unreconciled scope blocks merge or enqueue.
-2. Inspect required CI, repository approvals, outstanding actionable feedback, and mergeability.
-   Use `pr-check check` and `pr-address-review inspect`; neither fixes the PR. Drafts, requested
-   changes, missing required approvals, and unverified gates do not pass. An optional result
-   is not a required gate, but a verified in-scope defect still needs repair. Return findings
-   to the active workflow; standalone merge reports them without publishing fixes.
+2. Inspect CI, repository approvals, actionable feedback and mergeability with `pr-check check`
+   and `pr-address-review inspect`. In `pr-workflow`, keep the
+   [review loop's CI scope](../pr-review-fix/SKILL.md#wait-or-hand-off) through admission,
+   including pending optional PR checks. Standalone merge waits only for required pre-merge
+   checks. In either case, a confirmed PR defect blocks admission even if an optional check
+   exposed it. Return findings to the workflow; standalone merge reports them without fixing.
+   Drafts, requested changes, missing required approvals and unverified gates do not pass.
 3. In `pr-workflow`, match both [pr-review-fix](../pr-review-fix/SKILL.md) rounds and the final
    `lgtm` result to this PR, target, head and submitted diff. Return missing or stale evidence
    to the workflow **before waiting for CI**, including after a rebase. Standalone merge uses
