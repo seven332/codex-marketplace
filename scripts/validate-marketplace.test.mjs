@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync
@@ -725,6 +726,39 @@ test("rejects plugin symlinks that resolve outside the repository", () => {
   });
 });
 
+test("follows symlinks before .. in manifest paths", { skip: process.platform === "win32" }, () => {
+  withFixture((root) => {
+    const plugin = join(root, "plugins/demo-plugin");
+    const metadata = join(plugin, ".codex-plugin");
+    const manifest = join(metadata, "plugin.json");
+    renameSync(manifest, join(plugin, "manifest.json"));
+    symlinkSync("../skills", join(metadata, "current"), "dir");
+    symlinkSync("current/../manifest.json", manifest);
+
+    const result = validateRepository(root);
+
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.skillCount, 1);
+  });
+});
+
+test("rejects a manifest resolved outside its plugin before reading it", () => {
+  withFixture((root) => {
+    const plugin = join(root, "plugins/demo-plugin");
+    const manifest = join(plugin, ".codex-plugin/plugin.json");
+    const other = join(root, "other.json");
+    cpSync(manifest, other);
+    rmSync(manifest);
+    symlinkSync(other, manifest);
+
+    const result = validateRepository(root);
+
+    assert.equal(result.ok, false);
+    assert.equal(result.skillCount, 0);
+    assert.match(result.errors.join("\n"), /plugin\.json must not resolve outside the plugin directory/);
+  });
+});
+
 test("rejects skills with empty bodies", () => {
   withFixture((root) => {
     writeFileSync(
@@ -806,6 +840,7 @@ test("accepts block scalar skill descriptions", () => {
 name: demo-skill
 description: |-
 
+  ---
   Demo skill.
 ---
 
@@ -820,23 +855,69 @@ Run the demo workflow.
   });
 });
 
-test("accepts unquoted skill descriptions containing colon-space", () => {
+test("an indented separator in a description cannot supply the skill body", () => {
   withFixture((root) => {
     writeFileSync(
       join(root, "plugins/demo-plugin/skills/demo-skill/SKILL.md"),
-      `---
-name: demo-skill
-description: AWS deployment patterns: ECS Fargate, Lambda, and S3
----
-
-Run the demo workflow.
-`
+      "---\nname: demo-skill\ndescription: |-\n  Intro\n  ---\n  More\n---\n"
     );
 
     const result = validateRepository(root);
 
-    assert.equal(result.ok, true);
-    assert.equal(result.skillCount, 1);
+    assert.equal(result.ok, false);
+    assert.equal(result.skillCount, 0);
+    assert.match(result.errors.join("\n"), /body is required/);
+  });
+});
+
+test("accepts unquoted skill descriptions containing colon-space", () => {
+  withFixture((root) => {
+    for (const value of [
+      "AWS deployment patterns: ECS Fargate, Lambda, and S3",
+      "Tools: `cli` or `node`",
+      "部署示例: `cli`",
+      'Deploy to: "AWS" and GCP'
+    ]) {
+      writeFileSync(
+        join(root, "plugins/demo-plugin/skills/demo-skill/SKILL.md"),
+        `---\nname: demo-skill\ndescription: ${value}\n---\n\nRun the demo workflow.\n`
+      );
+
+      const result = validateRepository(root);
+
+      assert.equal(result.ok, true, value);
+      assert.equal(result.skillCount, 1);
+    }
+  });
+});
+
+test("rejects malformed YAML even when both skill fields are present", () => {
+  withFixture((root) => {
+    for (const fields of [
+      'description: "unfinished',
+      'description: "unfinished: text',
+      "description: [wrong: type",
+      "description: *missing : more",
+      "description: ? key: value",
+      "description: &label key: value",
+      "description: @invalid: value",
+      "description: |-\n  Intro\n  ---\nmetadata: [",
+      "description: First\ndescription: Second",
+      "description: Deploy to: AWS\nmetadata: [",
+      "description: Deploy to: AWS\ndescription: Second",
+      "description: Fine\nmetadata: *missing"
+    ]) {
+      writeFileSync(
+        join(root, "plugins/demo-plugin/skills/demo-skill/SKILL.md"),
+        `---\nname: demo-skill\n${fields}\n---\n\nRun the demo workflow.\n`
+      );
+
+      const result = validateRepository(root);
+
+      assert.equal(result.ok, false, fields);
+      assert.equal(result.skillCount, 0);
+      assert.match(result.errors.join("\n"), /SKILL\.md frontmatter is not valid YAML/);
+    }
   });
 });
 
@@ -976,6 +1057,23 @@ test("rejects invalid skill agents openai metadata YAML", () => {
   });
 });
 
+test("reports unresolved YAML aliases without aborting marketplace validation", () => {
+  withFixture((root) => {
+    const agentsDir = join(root, "plugins/demo-plugin/skills/demo-skill/agents");
+    mkdirSync(agentsDir, { recursive: true });
+    writeFileSync(join(agentsDir, "openai.yaml"), "interface: *missing\n");
+    const sibling = join(root, "plugins/demo-plugin/skills/other");
+    mkdirSync(sibling);
+    writeFileSync(join(sibling, "SKILL.md"), "---\nname: other\ndescription: OK\n---\n\nRun it.\n");
+
+    const result = validateRepository(root);
+
+    assert.equal(result.ok, false);
+    assert.equal(result.skillCount, 1);
+    assert.match(result.errors.join("\n"), /agents\/openai\.yaml is not valid YAML: .*alias/i);
+  });
+});
+
 test("rejects symlinked skill agents openai metadata", () => {
   withFixture((root) => {
     const outsideRoot = mkdtempSync(join(tmpdir(), "codex-marketplace-agents-outside-"));
@@ -1067,23 +1165,39 @@ default_prompt: "Use $demo-skill to run the demo workflow."
   });
 });
 
-test("rejects skill agents default prompts without the skill reference", () => {
+test("accepts an exact qualified skill reference next to punctuation", () => {
   withFixture((root) => {
     const agentsDir = join(root, "plugins/demo-plugin/skills/demo-skill/agents");
     mkdirSync(agentsDir, { recursive: true });
     writeFileSync(
       join(agentsDir, "openai.yaml"),
-      `interface:
-  display_name: "Demo Skill"
-  short_description: "Demo skill metadata for tests."
-  default_prompt: "Run the demo workflow."
-`
+      'interface:\n  default_prompt: "Use $demo-skill-fix, then $demo-plugin:demo-skill."\n'
     );
 
     const result = validateRepository(root);
 
-    assert.equal(result.ok, false);
-    assert.equal(result.skillCount, 0);
-    assert.match(result.errors.join("\n"), /default_prompt must mention \$demo-skill/);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.skillCount, 1);
+  });
+});
+
+test("rejects skill agents default prompts without the exact skill reference", () => {
+  withFixture((root) => {
+    const agentsDir = join(root, "plugins/demo-plugin/skills/demo-skill/agents");
+    mkdirSync(agentsDir, { recursive: true });
+    for (const prompt of [
+      "Run the demo workflow.",
+      "Use $demo-skill-fix instead.",
+      "Use $other-plugin:demo-skill.",
+      "Use $demo-skill:another-skill."
+    ]) {
+      writeFileSync(join(agentsDir, "openai.yaml"), `interface:\n  default_prompt: "${prompt}"\n`);
+
+      const result = validateRepository(root);
+
+      assert.equal(result.ok, false, prompt);
+      assert.equal(result.skillCount, 0);
+      assert.match(result.errors.join("\n"), /default_prompt must mention \$demo-skill/);
+    }
   });
 });

@@ -6,6 +6,9 @@ import { isScalar, parseDocument } from "yaml";
 
 const defaultRepoRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
+// Resolve symlinks and parent segments in the same order as filesystem reads.
+const realpath = realpathSync.native;
+
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -125,7 +128,7 @@ function extractSkillFrontmatter(content) {
 
   const frontmatterLines = [];
   for (let index = 1; index < lines.length; index += 1) {
-    if (lines[index].trim() === "---") {
+    if (lines[index].trimEnd() === "---") {
       if (frontmatterLines.length === 0) {
         return null;
       }
@@ -140,109 +143,25 @@ function extractSkillFrontmatter(content) {
   return null;
 }
 
-function unquoteYamlScalar(value) {
-  if (value.length < 2) {
-    return value;
+function parseSkillFrontmatter(lines) {
+  const source = lines.join("\n");
+  const document = parseDocument(source, { prettyErrors: false });
+  const [error, next] = document.errors;
+  if (error?.code !== "BLOCK_AS_IMPLICIT_KEY") {
+    return document;
   }
 
-  if (value.startsWith('"') && value.endsWith('"')) {
-    try {
-      return JSON.parse(value);
-    } catch {
-      return value.slice(1, -1);
-    }
+  // Recover only when plain prose before the colon was parsed as a mapping key.
+  // Errors after the colon can be cascading; an invalid start is not prose.
+  const key = document.get("description", true)?.items?.[0]?.key;
+  const start = error.pos[0];
+  if (key?.type !== "PLAIN" || key.range[0] !== start || next?.pos[0] === start) {
+    return document;
   }
-
-  if (value.startsWith("'") && value.endsWith("'")) {
-    return value.slice(1, -1).replaceAll("''", "'");
-  }
-
-  return value;
-}
-
-function stripYamlLineComment(value) {
-  let quote = null;
-  for (let index = 0; index < value.length; index += 1) {
-    const character = value[index];
-    if (quote === '"') {
-      if (character === '"' && value[index - 1] !== "\\") {
-        quote = null;
-      }
-      continue;
-    }
-    if (quote === "'") {
-      if (character === "'" && value[index + 1] === "'") {
-        index += 1;
-      } else if (character === "'") {
-        quote = null;
-      }
-      continue;
-    }
-    if (character === '"' || character === "'") {
-      quote = character;
-      continue;
-    }
-    if (character === "#" && (index === 0 || /\s/.test(value[index - 1]))) {
-      return value.slice(0, index).trim();
-    }
-  }
-
-  return value.trim();
-}
-
-function looksLikeNonStringYamlScalar(value) {
-  const lowerValue = value.toLowerCase();
-  return (
-    lowerValue === "null" ||
-    lowerValue === "~" ||
-    lowerValue === "true" ||
-    lowerValue === "false" ||
-    /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$/i.test(value) ||
-    value.startsWith("[") ||
-    value.startsWith("{")
+  const corrected = source.replace(/^description:[ \t]+(\S.*?:[ \t]+.*)$/m, (_, value) =>
+    "description: " + JSON.stringify(value)
   );
-}
-
-function readBlockScalar(lines, startIndex) {
-  const blockLines = [];
-  for (let index = startIndex; index < lines.length; index += 1) {
-    const line = lines[index];
-    if (!line.trim()) {
-      blockLines.push(line);
-      continue;
-    }
-    if (/^[A-Za-z][\w-]*:/.test(line)) {
-      break;
-    }
-    if (/^\s/.test(line)) {
-      blockLines.push(line);
-    } else {
-      break;
-    }
-  }
-
-  return blockLines.join("\n").trim();
-}
-
-function readFrontmatterValueFallback(lines, key) {
-  for (let index = 0; index < lines.length; index += 1) {
-    const match = lines[index].match(/^([A-Za-z][\w-]*):\s*(.*)$/);
-    if (!match || match[1] !== key) {
-      continue;
-    }
-
-    const rawValue = match[2].trim();
-    if (/^[|>][+-]?$/.test(rawValue)) {
-      return readBlockScalar(lines, index + 1);
-    }
-    const value = stripYamlLineComment(rawValue);
-    if (looksLikeNonStringYamlScalar(value)) {
-      return undefined;
-    }
-    return unquoteYamlScalar(value).trim();
-  }
-
-  return undefined;
+  return corrected === source ? document : parseDocument(corrected, { prettyErrors: false });
 }
 
 function scalarStringFromYamlDocument(document, key) {
@@ -254,19 +173,16 @@ function scalarStringFromYamlDocument(document, key) {
   return value.value.trim();
 }
 
-function readFrontmatterValues(lines) {
-  const document = parseDocument(lines.join("\n"), { prettyErrors: false });
-  if (document.errors.length > 0) {
-    return {
-      name: readFrontmatterValueFallback(lines, "name"),
-      description: readFrontmatterValueFallback(lines, "description")
-    };
+function validateYaml(document, label, fail) {
+  if (document.errors.length) {
+    fail(`${label} is not valid YAML: ${document.errors[0].message}`);
+    return;
   }
-
-  return {
-    name: scalarStringFromYamlDocument(document, "name"),
-    description: scalarStringFromYamlDocument(document, "description")
-  };
+  try {
+    return document.toJS();
+  } catch (error) {
+    fail(`${label} is not valid YAML: ${error.message}`);
+  }
 }
 
 function skillFileLabel(skillsPath, skillDirName) {
@@ -332,18 +248,16 @@ function validateAgentsOpenaiYaml(pluginName, skillsPath, skillDirName, skillDir
     fail(`${pluginName}: ${label} must be a file`);
     return false;
   }
-  if (!isInsideDirectory(realpathSync(skillDirPath), realpathSync(metadataPath))) {
+  if (!isInsideDirectory(realpath(skillDirPath), realpath(metadataPath))) {
     fail(`${pluginName}: ${label} must not resolve outside the skill directory`);
     return false;
   }
 
   const document = parseDocument(readFileSync(metadataPath, "utf8"), { prettyErrors: false });
-  if (document.errors.length > 0) {
-    fail(`${pluginName}: ${label} is not valid YAML: ${document.errors[0].message}`);
+  const metadata = validateYaml(document, `${pluginName}: ${label}`, fail);
+  if (metadata === undefined) {
     return false;
   }
-
-  const metadata = document.toJS();
   if (!isObject(metadata)) {
     fail(`${pluginName}: ${label} must contain a YAML object`);
     return false;
@@ -402,12 +316,14 @@ function validateAgentsOpenaiYaml(pluginName, skillsPath, skillDirName, skillDir
     }
   }
 
-  if (
-    typeof interfaceConfig.default_prompt === "string" &&
-    !interfaceConfig.default_prompt.includes(`$${skillDirName}`)
-  ) {
-    fail(`${pluginName}: ${label}/interface/default_prompt must mention $${skillDirName}`);
-    isValid = false;
+  if (typeof interfaceConfig.default_prompt === "string") {
+    const mentions = interfaceConfig.default_prompt.match(/\$[\w-]+(?::[\w-]+)*/g) ?? [];
+    const short = `$${skillDirName}`;
+    const qualified = `$${pluginName}:${skillDirName}`;
+    if (!mentions.includes(short) && !mentions.includes(qualified)) {
+      fail(`${pluginName}: ${label}/interface/default_prompt must mention ${short} or ${qualified}`);
+      isValid = false;
+    }
   }
 
   return isValid;
@@ -438,7 +354,12 @@ function validateSkillFile(pluginName, skillsPath, skillDirName, skillPath, fail
     return false;
   }
 
-  const { name: skillName, description } = readFrontmatterValues(frontmatter.frontmatterLines);
+  const document = parseSkillFrontmatter(frontmatter.frontmatterLines);
+  if (validateYaml(document, `${pluginName}: ${label} frontmatter`, fail) === undefined) {
+    return false;
+  }
+  const skillName = scalarStringFromYamlDocument(document, "name");
+  const description = scalarStringFromYamlDocument(document, "description");
 
   let isValid = true;
   if (skillName !== skillDirName) {
@@ -476,7 +397,7 @@ function validateSkillRoot(pluginName, pluginRoot, skillsPath, fail) {
     return 0;
   }
 
-  if (!isInsideDirectory(realpathSync(pluginRoot), realpathSync(skillsRoot))) {
+  if (!isInsideDirectory(realpath(pluginRoot), realpath(skillsRoot))) {
     fail(
       `${pluginName}: manifest.skills path ${skillsPath} must not resolve outside the plugin directory`
     );
@@ -542,7 +463,7 @@ export function validateRepository(root = defaultRepoRoot) {
 
   let realRepoRoot;
   try {
-    realRepoRoot = realpathSync(repoRoot);
+    realRepoRoot = realpath(repoRoot);
   } catch (error) {
     fail(`${repoRoot} is not accessible: ${error.message}`);
     return { ok: false, errors, pluginCount: 0, skillCount: 0 };
@@ -603,7 +524,8 @@ export function validateRepository(root = defaultRepoRoot) {
       continue;
     }
 
-    if (!isInsideOrSameDirectory(realRepoRoot, realpathSync(pluginRoot))) {
+    const realPluginRoot = realpath(pluginRoot);
+    if (!isInsideOrSameDirectory(realRepoRoot, realPluginRoot)) {
       fail(`${entry.name}: source.path must not resolve outside the repository`);
       continue;
     }
@@ -611,6 +533,11 @@ export function validateRepository(root = defaultRepoRoot) {
     const manifestPath = join(pluginRoot, ".codex-plugin/plugin.json");
     if (!existsSync(manifestPath)) {
       fail(`${entry.name}: missing .codex-plugin/plugin.json`);
+      continue;
+    }
+
+    if (!isInsideDirectory(realPluginRoot, realpath(manifestPath))) {
+      fail(`${entry.name}: .codex-plugin/plugin.json must not resolve outside the plugin directory`);
       continue;
     }
 
