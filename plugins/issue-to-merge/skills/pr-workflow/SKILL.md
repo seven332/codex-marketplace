@@ -74,41 +74,19 @@ creation and relationship updates needed for a justified decomposition and selec
 
 - Continue directly when it returns one independently reviewable implementation issue.
 - When an explicit issue is too broad and lacks a challenged delivery direction, retain it as the
-  planning parent and continue through steps 3 through 5 before creating child issues. Never send a
+  planning parent and complete step 3 before creating child issues. Never send a
   planning parent directly to implementation.
 - Preserve the selected parent, child, sibling, and dependency context throughout the workflow.
 
-### 3. Challenge The Issue Framing
+### 3. Plan And Challenge
 
-Reuse a framing review only when it covers the actual current framing fingerprint and no
-unincorporated material human request remains; otherwise use `issue-challenge` at that checkpoint
-before investing in detailed planning. Verify that the issue is necessary, supported by evidence,
-describes the right problem, has a justified scope, and leaves plan-ready requirements and
-acceptance criteria.
+Use [issue-plan](../issue-plan/SKILL.md) for the selected issue or parent. It owns the
+framing check, phase updates, plan challenge and any revisions. Resume from the earliest
+unverified input rather than repeating valid checkpoints. Stop on `pending`, `defer`,
+`recommend-close`, unresolved feedback or an unverified result.
 
-- On `proceed`, continue to planning.
-- On a completed `revise`, use the updated issue as planning input.
-- On `defer`, `recommend-close`, or `pending`, stop for human direction.
-- Rerun this checkpoint after a material change to the issue's problem, requirements, constraints,
-  or acceptance criteria.
-
-### 4. Plan The Issue
-
-Use `issue-plan` on the selected implementation issue or planning parent. Require a clear direction
-that weighs correctness, performance, compatibility, and long-term maintainability against
-repository guidance and known future constraints. For a planning parent, require parent-level
-acceptance criteria, coherent delivery slices, dependency order, and integration or rollout gates.
-Stop for a human decision when material alternatives remain tied.
-When the user changes direction, update the current plan rather than adding another proposal
-comment. Invalidate affected reviews and approval, then repeat the necessary checkpoints.
-
-### 5. Challenge The Plan
-
-Use `issue-challenge` at the `plan` checkpoint after planning. Do not treat the current issue
-boundary or smallest diff as a constraint on the best justified direction.
-
-- On `revise`, update the issue, return to step 4, and challenge the replacement plan.
-- On `defer`, `recommend-close`, or `pending`, stop for human direction.
+- Require plan-ready framing and `plan:proceed` for the actual current published fingerprints
+  before authorizing a split or handing off to implementation. Honor a request to stop at planning.
 - When the best direction needs multiple PRs, keep the current issue as the delivery parent. Use
   `issue-select` to materialize justified slices and select one open, unblocked child, then return
   to step 3 to screen, plan, and challenge that child. Clean parent `framing` and `plan` Challenge
@@ -124,30 +102,29 @@ boundary or smallest diff as a constraint on the best justified direction.
 - If child planning changes the overall design, dependencies, or parent acceptance criteria,
   return to step 3 for the delivery parent, then rescreen, replan, and rechallenge every affected
   child before implementation.
-- Continue only after `plan:proceed` covers the actual current published plan fingerprint. This workflow
-  invocation supplies implementation approval unless the user asked to pause after planning;
-  an old plan's human approval does not transfer to its replacement.
+- This workflow supplies implementation approval within the requested scope. An old plan's
+  human approval does not transfer to its replacement.
 
-### 6. Implement And Verify
+### 4. Implement And Verify
 
 Use `issue-implement` only for the selected PR-sized child or standalone implementation issue. Change
 code, tests, and documentation and run required validation. If implementation invalidates the
 challenged direction or parent delivery plan, return to the affected planning and challenge stages.
 
-### 7. Submit The PR
+### 5. Submit The PR
 
 Use `pr-submit` to commit and push intended changes and create or update the PR. Link the exact
 implementation issue; never use one child PR to close its delivery parent. Record the PR number,
 URL, submitted `headRefOid`, implementation issue, and parent when present.
 
-### 8. Review And Fix The Submitted PR
+### 6. Review And Fix The Submitted PR
 
 Start [pr-review-fix](../pr-review-fix/SKILL.md) immediately after submission, while CI runs.
 Pass the PR URL, target, intended closing issues and the user's merge and wait instructions.
 It owns the review, CI and feedback repair loop. Without merge approval, report its result
 and **stop at readiness**.
 
-### 9. Monitor An Authorized Merge
+### 7. Monitor An Authorized Merge
 
 With explicit merge approval, pass both rounds' evidence, the final review result and
 outstanding gates to [pr-merge](../pr-merge/SKILL.md). It owns waiting, conflict recovery,
@@ -156,25 +133,25 @@ target, head and diff to the review evidence; a SHA or verdict alone is insuffic
 Follow the lifecycle for scheduled or terminal PRs.
 
 If the monitor returns an open, unscheduled PR with new actionable findings or missing or
-invalidated review evidence (including after a rebase), return to step 8 with those findings.
+invalidated review evidence (including after a rebase), return to step 6 with those findings.
 Resume the same merge attempt only after its blocker changes. Stop on retargeting, unexpected
 scope, or a blocker requiring human action. Never start a second monitor or retry an unchanged
 rejection.
 
-### 10. Record Verified Delivery
+### 8. Record Verified Delivery
 
 Only a verified **delivered** result from `pr-merge` advances the issue. Readiness, queue entry,
 an armed auto-merge, or a closed/mismatched PR does not. Leave post-merge sync to `pr-merge`.
 
-For a child issue, also report the delivery parent, completed and remaining materialized siblings,
-blocked dependencies, and any planned slices not yet materialized. A single `pr-workflow` invocation
-never starts the next child PR automatically. Use `pr-workflow-loop` only after an explicit request
-for repeated merge-authorized iterations.
+Confirm the implementation issue and parent relationship. For a child, report the parent,
+completed and remaining siblings, blocked dependencies and unmaterialized slices.
 
-Confirm the implementation issue and parent relationship. Update an open parent's progress block
-and Plan state in place. Leave a closed parent untouched and report any completion mismatch.
-A child workflow never closes its delivery parent; return parent state to the owning loop for
-its completion gate and closure.
+- In a loop, return delivery evidence to [pr-workflow-loop](../pr-workflow-loop/SKILL.md).
+  It alone verifies issue closure and records parent progress for this iteration.
+- Standalone, update an open parent's progress block and Plan state in place. Distinguish a
+  merged PR from a completed issue; report mismatches and leave closed parents untouched.
+
+Never close the parent or start another PR here.
 
 ## Related Skills
 

@@ -45,7 +45,7 @@ Use this skill when the user asks to implement a GitHub issue after planning or 
    the current plan fingerprint. Return to framing and affected planning when requirements change;
    use `issue-plan` when the plan is absent, pending, or revised; use the plan checkpoint when its
    review is missing or mismatched. Stop on current `defer`, `recommend-close`, or `pending`.
-   Unless explicitly bypassed by the user, a framing result never replaces the plan challenge.
+   A framing result never replaces the plan challenge.
    Plan content and challenge results are not approval. Require the current user request, active
    `pr-workflow` authority, or a verified authorized human approval covering the current plan as
    specified by the contract. A replacement plan cannot inherit the previous plan's approval.
@@ -116,5 +116,5 @@ gh issue edit <issue-number> --add-label codex-pending
 
 ## Related Skills
 
-- Use `issue-plan` and `issue-challenge` when the current direction is missing or stale.
+- Use [issue-plan](../issue-plan/SKILL.md) for missing plans or stale checkpoints.
 - Use `pr-submit` after implementation and validation complete successfully.

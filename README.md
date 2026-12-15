@@ -17,6 +17,8 @@ Repo-local marketplace scaffold for Codex plugins.
 │   │   ├── references/
 │   │   │   ├── current-issue-state.md
 │   │   │   ├── current-workspace.md
+│   │   │   ├── issue-checkpoints.md
+│   │   │   ├── pr-feedback.md
 │   │   │   ├── pr-lifecycle.md
 │   │   │   └── repository-work-files.md
 │   │   └── skills/
@@ -97,10 +99,11 @@ same validation in GitHub Actions.
   own quality and testing documentation.
 - `research-to-plan` - Structured research, option exploration, and planning phases for complex software
   tasks before implementation.
-- `issue-to-merge` - GitHub issue and pull request workflows for pre-plan framing challenge,
-  planning, post-plan solution challenge, PR-sized decomposition and parent delivery tracking,
-  implementation, submission, human and automated review feedback, CI checks, explicit merging,
-  branch updates, and issue maintenance. Planning maintains three Research, Options, and Plan
+- `issue-to-merge` - GitHub issue and pull request workflows.
+  [issue-select](plugins/issue-to-merge/skills/issue-select/SKILL.md) lists and prioritizes
+  personal issues, selects work, or splits a reviewed parent when authorized.
+  [issue-plan](plugins/issue-to-merge/skills/issue-plan/SKILL.md) can challenge just the problem
+  or proposed solution. Full planning includes both checks and maintains three Research, Options, and Plan
   comments on each open issue. Replanning edits those same comments instead of combining them or
   appending another set; workflow state stays inside the relevant phase. The body holds current
   requirements and delivery progress. Verified superseded agent copies are removed after
@@ -112,12 +115,15 @@ same validation in GitHub Actions.
   permissions still apply; standalone sync requires an existing checkout, and read-only review
   does not gain publication authority.
   PR operations share a [lifecycle](plugins/issue-to-merge/references/pr-lifecycle.md):
-  scheduled PRs are observed, not rewritten. `pr-check` reports CI.
+  scheduled PRs are observed, not rewritten.
+  [pr-check](plugins/issue-to-merge/skills/pr-check/SKILL.md) reports CI, feedback and
+  merge blockers without writing. It watches CI only on request.
   [pr-review](plugins/issue-to-merge/skills/pr-review/SKILL.md) reviews once without editing
-  the branch. [pr-review-fix](plugins/issue-to-merge/skills/pr-review-fix/SKILL.md) repeats
-  that review while CI runs, fixes the PR, addresses human and bot feedback, and tracks
+  the branch. [pr-review-fix](plugins/issue-to-merge/skills/pr-review-fix/SKILL.md) can
+  address just the requested comment or CI failure without starting a full review.
+  The full loop reviews while CI runs, fixes the PR, addresses human and bot feedback, and tracks
   independent issues. It requires two consecutive clean rounds and publishes only the final verdict.
   `pr-workflow` uses this same loop after submission. Only an authorized `pr-merge` monitors
   through verified delivery.
   A routine default-branch conflict can be rebased and reviewed again; a material change needs
-  human direction. Standalone status checks remain one-shot.
+  human direction.

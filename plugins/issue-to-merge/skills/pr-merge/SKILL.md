@@ -17,8 +17,8 @@ An event only wakes the observer: read on attach, reconnect, and after each boun
 Give progress updates; an unchanged interval is not a blocker.
 
 - **Merged or closed:** go directly to [Delivery](#delivery). Never submit again.
-- **Scheduled:** monitor read-only, even if the head changes or a gate fails. Inspect CI with
-  `pr-check check`, feedback with `pr-address-review inspect`, and existing review evidence.
+- **Scheduled:** monitor read-only, even if the head changes or a gate fails. Take a full
+  [pr-check snapshot](../pr-check/SKILL.md) and inspect existing review evidence.
   Report unmet gates or scope drift alongside the scheduling state; do not publish a review,
   repair, or run a checks-only watch. Keep waiting while the request is active. If it
   disappears, diagnose the attempt before taking another action. Never disarm auto-merge to repair.
@@ -37,8 +37,8 @@ repair, recovery, waiting, or submission. Return the reason and head when the ca
    include closing keywords in messages the chosen strategy will land (for squash, the final
    message). Recheck even on the same head. Return incorrect PR links to `pr-submit`;
    unreconciled scope blocks merge or enqueue.
-2. Inspect CI, repository approvals, actionable feedback and mergeability with `pr-check check`
-   and `pr-address-review inspect`. In `pr-workflow`, keep the
+2. Use one full [pr-check snapshot](../pr-check/SKILL.md) for CI, approvals, actionable feedback
+   and mergeability. Incomplete evidence blocks admission. In `pr-workflow`, keep the
    [review loop's CI scope](../pr-review-fix/SKILL.md#wait-or-hand-off) through admission,
    including pending optional PR checks. Standalone merge waits only for required pre-merge
    checks. In either case, a confirmed PR defect blocks admission even if an optional check

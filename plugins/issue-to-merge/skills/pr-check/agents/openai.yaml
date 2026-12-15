@@ -1,4 +1,4 @@
 interface:
   display_name: "PR Check"
-  short_description: "Inspect PR CI, reviews, and merge state."
-  default_prompt: "Use $pr-check to inspect this pull request's current CI, review, and merge state."
+  short_description: "Check CI, feedback and merge blockers without editing."
+  default_prompt: "Use $pr-check to report CI, unresolved feedback, approvals and merge blockers on this PR."
