@@ -1,8 +1,9 @@
 # PR Lifecycle
 
-Resolve the PR once. Use its verified URL or node ID for every read, write and handoff;
-a bare number or branch can select a different PR in a fork. On that host, query the PR
-node (`gh pr view <pr-url> --json id`) with `gh api graphql`:
+Follow [GitHub reads](github-reads.md). Resolve the PR once. Use its verified URL or node ID
+for every read, write and handoff; a bare number or branch can select a different PR in a fork.
+On that host, query the PR node with `gh api graphql` (get a missing ID via
+`gh pr view <pr-url> --json id`). Include other needed PR fields in this read:
 
 ```graphql
 query($id: ID!) {

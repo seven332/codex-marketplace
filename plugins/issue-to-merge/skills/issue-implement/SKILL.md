@@ -15,7 +15,7 @@ Use this skill when the user asks to implement a GitHub issue after planning or 
    Before checkout-dependent commands or artifact access, follow the
    [current-workspace contract](../../references/current-workspace.md) to locate or obtain the target
    checkout and read its repository instructions.
-2. Read issue updates:
+2. Use a fresh post-plan verification or read issue updates:
    ```bash
    gh issue view <issue-url> \
      --json number,title,body,comments,labels,state,updatedAt,parent,subIssues,subIssuesSummary,blockedBy,blocking,closedByPullRequestsReferences,url

@@ -13,7 +13,8 @@ head. A routine, intent-preserving rebase retains merge approval, not evidence f
 
 Start and resume with the [PR lifecycle](../../references/pr-lifecycle.md). Make **one decision**
 from fresh evidence, then observe again. Honor no-wait requests, cancellation and overall limits.
-An event only wakes the observer: read on attach, reconnect, and after each bounded wait or paced interval.
+Follow [paced waits](../../references/github-reads.md#waiting). Read on attach and reconnect.
+Use lightweight wake-ups between full observations, never to authorize action or delivery.
 Give progress updates; an unchanged interval is not a blocker.
 
 - **Merged or closed:** go directly to [Delivery](#delivery). Never submit again.
@@ -23,7 +24,7 @@ Give progress updates; an unchanged interval is not a blocker.
   repair, or run a checks-only watch. Keep waiting while queued. Diagnose removal before acting.
 - **Open and not queued:** evaluate the gates below together, even with auto-merge active.
   Surface known blockers before waiting for pending CI. If only CI or a transient mergeability
-  calculation is pending, wait here and observe the whole PR again. Never disarm auto-merge to repair.
+  calculation is pending, wait here. Refresh the whole PR before deciding. Never disarm auto-merge to repair.
 
 ## Open And Not Queued
 

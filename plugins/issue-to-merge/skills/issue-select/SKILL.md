@@ -12,8 +12,9 @@ to `issue-create` and return verified issue URLs to the caller.
 
 ## My open issues
 
-For a personal queue, look up the authenticated user and fetch both sets in the requested
-repository. If either set hits its limit, increase `--limit` or paginate via the API.
+For a personal queue, follow [GitHub reads](../../references/github-reads.md). Resolve a
+missing viewer and fetch both sets in the requested repository. If either set hits its
+limit, increase `--limit` or paginate via the API.
 Disclose incomplete results instead of treating the first page as the whole queue.
 
 ```bash

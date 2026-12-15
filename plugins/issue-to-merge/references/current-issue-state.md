@@ -16,6 +16,10 @@ working notes local.
 
 ## Open-Issue Write Gate
 
+Follow [GitHub reads](github-reads.md). Share a current issue read across selection,
+planning and implementation when handing off immediately. Include relationships, feedback
+and authorship in that read; fetch only missing evidence. Do not carry stale inputs across work.
+
 Bind every issue operation to the request or caller's verified repository
 (`ISSUE_REPO` = `[HOST/]OWNER/REPO`, `ISSUE_HOST` = its hostname). Carry issue URLs across
 steps; use them directly, or pair numbers with `-R "$ISSUE_REPO"`. Scope labels to that
@@ -64,7 +68,7 @@ Plan Phase. Use one sanitized `issue-<number>-<slug>` task identity for all thre
 local artifact directory; retain it across title changes. Resolve existing comments by verified
 issue/phase identity, not the latest comment or a newly generated title slug.
 
-Resolve the authenticated identity with `gh api user --hostname "$ISSUE_HOST" --jq '.login'`.
+Use the verified viewer or resolve it with `gh api user --hostname "$ISSUE_HOST" --jq '.login'`.
 Trust a phase comment only
 when `viewerDidAuthor` is true and `author.login` matches that identity, or repository guidance
 names another exact trusted agent producer. Query missing provenance and paginate comments

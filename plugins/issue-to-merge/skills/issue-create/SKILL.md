@@ -28,7 +28,8 @@ request, investigation, or task.
    - Use lowercase description and no trailing period.
 4. Resolve `ISSUE_REPO` (`[HOST/]OWNER/REPO`) and its `ISSUE_HOST` from the request or caller.
    Use the PR's base repository for follow-ups, not the checkout's fork. Scope label and
-   duplicate searches to the same repository. Stop if the destination or user is unclear.
+   duplicate searches to the same repository. Use the caller's verified viewer for this
+   host and session or resolve it below. Stop if the destination or user is unclear.
    ```bash
    CURRENT_USER=$(gh api user --hostname "$ISSUE_HOST" --jq '.login')
    ```
