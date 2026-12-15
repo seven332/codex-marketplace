@@ -140,46 +140,26 @@ Use `pr-submit` to commit and push intended changes and create or update the PR.
 implementation issue; never use one child PR to close its delivery parent. Record the PR number,
 URL, submitted `headRefOid`, implementation issue, and parent when present.
 
-### 8. Self-Review The Submitted Head
+### 8. Review And Fix The Submitted PR
 
-Use [`pr-self-review`](../pr-self-review/SKILL.md) and continue only when it confirms the current
-submitted change. On resume or before advancing, match its completed handoff to the live PR,
-target, head and diff; a matching SHA or formal verdict alone is insufficient. Stop for direction
-on a retarget. If confirmation is missing or no longer matches on the same target, rerun self-review.
+Run [pr-review-fix](../pr-review-fix/SKILL.md) with the PR URL, target, intended closing
+issues, and the user's merge and wait instructions. It owns the review, CI and feedback
+repair loop. Without merge approval, report its result and **stop at readiness**.
 
-### 9. Post The Current-Head Review
+### 9. Monitor An Authorized Merge
 
-Run [`pr-review`](../pr-review/SKILL.md) and require its current verdict to be `lgtm`. For `changes-requested` or
-`needs-discussion`, return to self-review to address actionable current-PR findings; after any fix,
-validate and submit it, then repeat both review stages. A standalone `pr-review` remains a
-head-specific inspection, not the repair owner.
+With explicit merge approval, pass the reviewed change and outstanding gates to
+[pr-merge](../pr-merge/SKILL.md). It alone owns waiting, conflict recovery, admission and
+delivery. On resume or handoff, match the PR, target, head and diff to the review evidence;
+a SHA or verdict alone is insufficient. Follow the lifecycle for scheduled or terminal PRs.
 
-### 10. Hand Off Or Report Readiness
+If the monitor returns an open, unscheduled PR with new actionable findings or missing or
+invalidated review evidence (including after a rebase), return to step 8 with those findings.
+Resume the same merge attempt only after its blocker changes. Stop on retargeting, unexpected
+scope, or a blocker requiring human action. Never start a second monitor or retry an unchanged
+rejection.
 
-With explicit merge approval, give the reviewed head, target, and intended closing issue IDs to
-`pr-merge`. It owns the wait, conflict recovery, admission, and delivery check. Honor an explicit
-no-wait instruction. Handle its result below; do not run a parallel CI watch or submit a second time.
-
-Without merge approval, use `pr-check check` and `pr-address-review inspect` on the reviewed head.
-If only CI is pending, use `pr-check watch` unless the user said not to wait, then refresh the PR.
-Report readiness only for a reviewed, eligible head with satisfied required checks, no unresolved
-in-scope defect or blocking feedback, and the intended closing scope. An informational optional
-failure is not a blocker; an optional check that exposes a real defect enters repair. **Stop at readiness.**
-
-Either path uses the same repair loop. Recheck lifecycle and scope before acting; never repair
-a scheduled PR, changed target, or unexpected issue scope. For an open, unscheduled PR:
-
-- Resolve in-scope CI failures in the responsible code, test, fixture, or verification input.
-  Use `pr-check fix` for authorized mechanical fixes. Do not weaken a valid test; report
-  environmental or human blockers rather than retrying them.
-- Use `pr-address-review address` for actionable human, bot, or App feedback. For reply-only
-  work, inspect again. Use `rebase-default-branch` for a confirmed default-target conflict
-  when preparing readiness without merge approval; do not rebase a non-default target onto it.
-- Validate and submit changes with `pr-submit`. Any changed head, including a recovered rebase,
-  returns to steps 8–9; for the same head, recheck the affected gates. Resume the same merge
-  attempt only when its blocker has actually changed.
-
-### 11. Record Verified Delivery
+### 10. Record Verified Delivery
 
 Only a verified **delivered** result from `pr-merge` advances the issue. Readiness, queue entry,
 an armed auto-merge, or a closed/mismatched PR does not. Leave post-merge sync to `pr-merge`.
@@ -197,6 +177,4 @@ its completion gate and closure.
 ## Related Skills
 
 - Use `pr-workflow-loop` only for an explicitly requested sequence of merged PR-sized iterations.
-- Use `pr-submit`, `pr-self-review`, `pr-review`, `pr-check`, and `pr-address-review` for the PR
-  feedback loop.
-- Use `pr-merge` only with explicit merge authorization.
+- For an existing PR that only needs review and repairs, use `pr-review-fix` directly.

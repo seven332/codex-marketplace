@@ -87,6 +87,7 @@ test("documented CI snapshots return only the selected PR's reported checks with
       [[], []],
       [[lint], []],
       [[unit, lint], ["unit:pass"]], // base policy also requires build, which has not reported
+      [[{ ...unit, conclusion: "FAILURE" }, build, lint], ["build:pending", "unit:fail"]],
       [[{ ...unit, conclusion: "CANCELLED" }, build, lint], ["build:pending", "unit:cancel"]],
       [[unit, { ...build, status: "COMPLETED", conclusion: "SUCCESS" }, lint], ["build:pass", "unit:pass"]]
     ]) {

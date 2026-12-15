@@ -69,8 +69,8 @@ receipts under `<codex-work>/state/issue-to-merge/`. Do not use operating-system
    approval supplied by this loop invocation. Do not bypass planning, challenge, implementation,
    current-head review, feedback, CI, or merge-state checks. Ensure the PR closes only that
    implementation issue, not its delivery parent.
-5. Fix recoverable in-scope problems inside the same iteration and repeat the current-head review
-   loop. Stop when the workflow needs a material human decision or cannot merge the current PR.
+5. Keep repairs inside the current `pr-workflow` iteration. Stop when it needs a material human
+   decision or cannot merge the current PR; do not start another repair loop.
 6. Advance only when `pr-workflow` returns **delivered** for this implementation issue. Do not
    infer success from the queue, merge the PR again, or repeat the owner's branch sync.
    - Re-fetch the implementation issue and confirm its acceptance criteria, parent, dependencies,

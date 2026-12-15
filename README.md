@@ -112,7 +112,10 @@ same validation in GitHub Actions.
   permissions still apply; standalone sync requires an existing checkout, and read-only review
   does not gain publication authority.
   PR operations share a [lifecycle](plugins/issue-to-merge/references/pr-lifecycle.md):
-  scheduled PRs are observed, not rewritten. `pr-check` reports CI for the current head;
-  `pr-workflow` owns repairs; only an authorized `pr-merge` monitors through verified delivery.
+  scheduled PRs are observed, not rewritten. `pr-check` reports CI; `pr-review` posts a verdict
+  without editing the branch. Use [pr-review-fix](plugins/issue-to-merge/skills/pr-review-fix/SKILL.md)
+  to review and repair an existing PR, wait for CI, address human and bot feedback, and track
+  unrelated findings in issues. `pr-workflow` uses this same loop after submission. Only an
+  authorized `pr-merge` monitors through verified delivery.
   A routine default-branch conflict can be rebased and reviewed again; a material change needs
   human direction. Standalone status checks remain one-shot.

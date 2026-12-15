@@ -11,8 +11,10 @@ resolving threads prematurely.
 ## Operations
 
 - `inspect` — classify current feedback without changing code or GitHub.
-- `address` — implement clear fixes, submit them, reply, and resolve completed threads when the
-  user or active `pr-workflow` authorizes those writes.
+- `address` — handle feedback within the user's authorization. When called by
+  [pr-review-fix](../pr-review-fix/SKILL.md), let that loop own file fixes, submission and
+  follow-up issues. Use its verified results for replies and resolution; return new findings
+  to it instead of publishing a second fix.
 
 For direct changes to repository files, follow the
 [filesystem-tool rules](../../references/repository-work-files.md#filesystem-tools). If a reply or
@@ -24,7 +26,7 @@ comment needs a local command payload, read and follow the full
 
 1. Resolve the PR URL from the request or current branch. Use `inspect` for an
    analysis-only request. Use `address` only when the user explicitly asks to address feedback or
-   an active end-to-end `pr-workflow` authorizes in-scope fixes and replies.
+   an active `pr-review-fix` authorizes replies and resolution.
 2. Read PR metadata and top-level feedback:
    ```bash
    gh pr view <pr-url> --json number,url,headRefName,headRefOid,isCrossRepository,reviewDecision,reviews,latestReviews,comments
@@ -51,33 +53,27 @@ comment needs a local command payload, read and follow the full
    permits writes; otherwise report the inspection without editing, replying, or resolving.
    For file changes, require a clean matching checkout. Stop for cross-repository PRs that cannot
    be updated safely from the local clone.
-6. Resolve ambiguous product or architecture choices with the user. For clear in-scope findings,
+6. Resolve ambiguous product or architecture choices with the user. For standalone fixes,
    diagnose whether code, a test assertion or fixture, documentation, another verification input,
    or the environment is responsible. Fix the responsible artifact and run the repository's
    required validation; report an unresolved environmental blocker rather than weakening a valid
    test to pass.
-7. When a fix changes files, use `pr-submit` to commit, push, and refresh the PR. Re-fetch
+7. When a standalone fix changes files, use `pr-submit` to commit, push, and refresh the PR. Re-fetch
    `headRefOid` afterward and verify that the submitted diff contains each intended fix. Skip
    `pr-submit` when the resolution requires only a reply and no PR metadata update.
 8. Immediately before each reply or resolution, recheck lifecycle, head SHA, and target thread.
    If writes are no longer permitted, report without replying or resolving. If the head or thread
-   changed, inspect again. Otherwise reply with the resolution and relevant commit or behavior. Resolve a thread
-   only after its fix is present on that current PR head or its question has been fully answered.
+   changed, inspect again. Skip duplicate replies. Otherwise reply with the resolution and
+   relevant commit or behavior. Resolve a thread only after its fix is present on that current
+   PR head or its question has been fully answered. A follow-up link alone is not a fix.
    Leave disputed, ambiguous, and still-actionable threads open. Do not post replies to
    non-conversational status notifications that cannot benefit from one. Use the review-comment
    reply endpoint for inline replies, a normal PR comment for top-level feedback, and the GraphQL
    `resolveReviewThread` mutation only for a completed review thread. Never treat posting a
    top-level reply as resolving an inline thread.
-9. For valid out-of-scope work, link a suitable existing issue or create one only when the user or
-   active workflow authorized issue recording. Do not use a follow-up issue to avoid a fix required
+9. For independent work, reuse the caller's follow-up or link a suitable open issue. In standalone
+   use, create one only with user authorization. Do not use a follow-up issue to avoid a fix required
    for the current PR's correctness, tests, documentation, or reviewability.
 10. Re-read review threads, `reviewDecision`, and `headRefOid`. Report what was fixed, answered,
-    resolved, left open, or recorded elsewhere. After a file update, return to `pr-self-review`,
-    then `pr-review` and `pr-check` for the new head. After reply-only work on an unchanged head,
-    return directly to `pr-check` and feedback inspection.
-
-## Related Skills
-
-- Use `pr-submit` after making file changes.
-- Use `pr-self-review` and `pr-review` again after the PR head changes.
-- Use `pr-check` to verify CI and review state after feedback is addressed.
+    resolved, left open, or recorded elsewhere. Return the current head and remaining findings
+    to the caller. Addressing feedback alone does not establish PR readiness.
