@@ -39,6 +39,8 @@ never mix unrelated earlier commits or stashed changes into an independent requi
      closure or unverified state, even between the push and the body edit.
    - If the branch belongs to a closed or merged PR, stop and ask whether to reopen it or create a
      new branch. Do not silently reuse completed PR state.
+   - For a metadata-only update, verify required validation against the current PR head,
+     then go to step 7 without committing or pushing local work.
 4. Confirm that the validation required by repository guidance passed for the exact current
    working tree. Reuse fresh results from `issue-implement`, `pr-review-fix`, or another immediately
    preceding step; run commands that are missing or stale. If no command is documented, inspect
@@ -49,10 +51,11 @@ never mix unrelated earlier commits or stashed changes into an independent requi
    <type>[optional scope]: <description>
    ```
    Do not amend existing commits. If there are no new changes, continue only when the branch has
-   commits that still need to be pushed or submitted, or an existing PR needs an authorized
-   metadata refresh.
-6. Before pushing an existing PR, verify the destination is its head repository and ref.
-   Push the current branch, setting its upstream on first push. Do not force-push here; use
+   commits that still need to be pushed or submitted.
+6. For an existing PR, verify the push destination matches its head repository and ref at
+   `headRefOid`. Check that every commit in `headRefOid..HEAD` is authorized for this PR.
+   Stop on drift or unclear scope. Push only the intended branch, setting its upstream
+   on first push. Do not force-push here; use
    `rebase-default-branch` for a required rebase and lease-protected update.
 7. Create or update the PR:
    - When either operation needs a PR body, read and follow the
@@ -80,7 +83,7 @@ never mix unrelated earlier commits or stashed changes into an independent requi
    If `PR_BODY_FILE` was created, remove it after a successful create or update, or when a failed
    attempt is no longer being retried.
 8. At the returned URL, verify the base and head repositories and branches, and that the head
-   SHA matches the submitted commit:
+   SHA matches the submitted commit (the original PR head for a metadata-only update):
    ```bash
    gh pr view <pr-url> --json number,url,baseRefName,headRepositoryOwner,headRepository,headRefName,headRefOid,closingIssuesReferences
    ```

@@ -10,11 +10,12 @@ description: Rebase the current feature branch onto the latest repository defaul
 1. Check the current branch and working tree with `git status --short --branch`. For a pushed
    branch, resolve one effective `PUSH_URL` (`git remote get-url --push --all <remote>`) and
    destination ref. Record the ref's live tip there; stop unless it is in local history.
-   For a PR branch, require a [writable PR](../../references/pr-lifecycle.md) and a push
-   destination matching its head repository/ref at `headRefOid`. An explicit rebase can
-   proceed with auto-merge active and checks pending or failed if the PR is not queued.
-   CI failure alone does not call for a rebase. For conflict recovery also require the
-   checked-out branch to match the PR head at that SHA.
+   For a PR branch, require a [writable PR](../../references/pr-lifecycle.md). Verify the
+   checked-out branch and push destination match its head repository/ref at `headRefOid`.
+   Only for a direct request that also authorizes publishing the local-only commits may
+   the local tip be ahead; inspect that range before rebasing. Otherwise stop on mismatch.
+   Auto-merge alone and pending or failed checks do not block an explicit rebase.
+   CI failure alone does not call for one.
 2. Refuse to rebase when uncommitted changes are present. Ask how the user wants to handle them;
    do not stash or discard automatically.
 3. Resolve `BASE_SOURCE`, the full `BASE_REF`, and its `BASE_OID` independently of the push destination:
