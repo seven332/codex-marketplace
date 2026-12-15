@@ -142,16 +142,18 @@ URL, submitted `headRefOid`, implementation issue, and parent when present.
 
 ### 8. Review And Fix The Submitted PR
 
-Run [pr-review-fix](../pr-review-fix/SKILL.md) with the PR URL, target, intended closing
-issues, and the user's merge and wait instructions. It owns the review, CI and feedback
-repair loop. Without merge approval, report its result and **stop at readiness**.
+Start [pr-review-fix](../pr-review-fix/SKILL.md) immediately after submission, while CI runs.
+Pass the PR URL, target, intended closing issues and the user's merge and wait instructions.
+It owns the review, CI and feedback repair loop. Without merge approval, report its result
+and **stop at readiness**.
 
 ### 9. Monitor An Authorized Merge
 
-With explicit merge approval, pass the reviewed change and outstanding gates to
-[pr-merge](../pr-merge/SKILL.md). It alone owns waiting, conflict recovery, admission and
-delivery. On resume or handoff, match the PR, target, head and diff to the review evidence;
-a SHA or verdict alone is insufficient. Follow the lifecycle for scheduled or terminal PRs.
+With explicit merge approval, pass both rounds' evidence, the final review result and
+outstanding gates to [pr-merge](../pr-merge/SKILL.md). It owns waiting, conflict recovery,
+final verdict publication before admission, and delivery. On resume or handoff, match the PR,
+target, head and diff to the review evidence; a SHA or verdict alone is insufficient.
+Follow the lifecycle for scheduled or terminal PRs.
 
 If the monitor returns an open, unscheduled PR with new actionable findings or missing or
 invalidated review evidence (including after a rebase), return to step 8 with those findings.

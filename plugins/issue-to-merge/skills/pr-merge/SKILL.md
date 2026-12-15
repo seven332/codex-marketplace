@@ -19,8 +19,8 @@ Give progress updates; an unchanged interval is not a blocker.
 - **Merged or closed:** go directly to [Delivery](#delivery). Never submit again.
 - **Scheduled:** monitor read-only, even if the head changes or a gate fails. Inspect CI with
   `pr-check check`, feedback with `pr-address-review inspect`, and existing review evidence.
-  Report unmet gates or scope drift alongside the scheduling state; do not run either review
-  writer, repair, or a checks-only watch. Keep waiting while the request is active. If it
+  Report unmet gates or scope drift alongside the scheduling state; do not publish a review,
+  repair, or run a checks-only watch. Keep waiting while the request is active. If it
   disappears, diagnose the attempt before taking another action. Never disarm auto-merge to repair.
 - **Open and unscheduled:** evaluate the gates below together. Surface a known blocker before
   waiting for pending CI. If only CI or a transient mergeability calculation is pending, wait
@@ -42,17 +42,20 @@ repair, recovery, waiting, or submission. Return the reason and head when the ca
    changes, missing required approvals, and unverified gates do not pass. An optional result
    is not a required gate, but a verified in-scope defect still needs repair. Return findings
    to the active workflow; standalone merge reports them without publishing fixes.
-3. In `pr-workflow`, match the [pr-review-fix](../pr-review-fix/SKILL.md) confirmation to this PR,
-   target, head and submitted diff, and require the latest trusted [Code Review](../pr-review/SKILL.md)
-   verdict to be `lgtm`. Return missing or stale evidence to the workflow before admission,
-   including after a rebase. Standalone merge uses repository-required review, not a Codex verdict.
+3. In `pr-workflow`, match both [pr-review-fix](../pr-review-fix/SKILL.md) rounds and the final
+   `lgtm` result to this PR, target, head and submitted diff. Return missing or stale evidence
+   to the workflow **before waiting for CI**, including after a rebase. Standalone merge uses
+   repository-required review; it neither requires nor publishes a Codex verdict.
 4. For a confirmed conflict with the **default target**, use `rebase-default-branch` on a clean
    matching checkout. Never rebase a non-default target or a queue-neighbour conflict onto the
    default branch. Stop before publishing a material or ambiguous resolution; otherwise validate,
    publish with the original lease, and start again on the new head. Do not repeat a recovery
    that made no progress.
-5. Once ready, refresh lifecycle, identity, scope and gates immediately before the write. Submit
-   once with the PR node ID and the reviewed SHA as `expectedHeadOid`:
+5. Once all other gates pass, **in `pr-workflow` only**,
+   [publish or reuse the confirmed result](../pr-review/SKILL.md#publish-a-completed-review)
+   without another review. Require the latest trusted verdict for this change to be `lgtm`.
+6. Refresh lifecycle, identity, scope and gates immediately before admission. If anything
+   changed, observe again. Submit once with the PR node ID and the reviewed SHA as `expectedHeadOid`:
    - **Queue required:** use `enqueuePullRequest` if eligible for entry; merge-group-only checks
      run after entry. Leave the strategy and branch alone.
    - **Direct:** use `mergePullRequest` with the allowed repository-preferred `mergeMethod`
