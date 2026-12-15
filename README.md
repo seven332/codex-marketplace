@@ -75,9 +75,9 @@ GitHub command payloads use `tmp/` and are removed after use.
 npm test
 ```
 
-The suite also runs the CI snapshot examples with a real `gh` against a local test server.
-This boundary test requires `gh` on Linux/macOS CI; it skips locally if `gh` is unavailable.
-It does not contact GitHub or exercise a live merge queue.
+The suite also runs the CI snapshots and verifies issue command destinations from a fork
+with a real `gh` against a local test server. These tests require `gh` on Linux/macOS CI;
+they skip locally if `gh` is unavailable. They do not contact GitHub or exercise a live merge queue.
 
 For a quick schema and repository-structure check without regression tests, run:
 

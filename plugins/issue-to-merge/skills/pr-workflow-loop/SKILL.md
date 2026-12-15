@@ -38,7 +38,7 @@ receipts under `<codex-work>/state/issue-to-merge/`. Do not use operating-system
      or otherwise unbounded work queue. Re-evaluate eligible issues after every merge.
 2. Establish durable delivery context. For a parent-bound loop, fetch:
    ```bash
-   gh issue view <parent-issue> \
+   gh issue view <parent-issue-url> \
      --json number,title,body,state,stateReason,closedAt,updatedAt,labels,comments,parent,subIssues,subIssuesSummary,blockedBy,blocking,url
    ```
    Inspect the retained Plan Phase, fingerprint-bound phase-local state, child states, native
@@ -57,7 +57,8 @@ receipts under `<codex-work>/state/issue-to-merge/`. Do not use operating-system
    completion gate needs no new comment or other mutation.
 3. Select the next iteration:
    - In parent-bound mode, use `issue-select` to choose an open, unblocked child whose prerequisites
-     are complete. Materialize another supported slice only when no existing child represents it.
+     are complete. This loop authorizes creating and linking missing, justified children of the
+     verified parent. Reuse existing children and only materialize slices not yet represented.
      Stay within the parent objective; a higher-priority unrelated issue is not a valid substitute.
    - In repository-queue mode, use `issue-select` across the requested scope, not just personal
      issues unless specified.

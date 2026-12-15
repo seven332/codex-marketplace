@@ -96,9 +96,7 @@ unverified input rather than repeating valid checkpoints. Stop on `pending`, `de
   `codex-pending` label only while the parent is open, this invocation authorizes continuing, and
   the trusted current state confirms the plan wait is resolved. Preserve it when any pending
   decision, blocker, `defer`, `recommend-close`, or fingerprint-stale review remains.
-  ```bash
-  gh issue edit <parent-issue> --remove-label codex-pending 2>/dev/null || true
-  ```
+  Follow the [open-issue write gate](../../references/current-issue-state.md#open-issue-write-gate).
 - If child planning changes the overall design, dependencies, or parent acceptance criteria,
   return to step 3 for the delivery parent, then rescreen, replan, and rechallenge every affected
   child before implementation.

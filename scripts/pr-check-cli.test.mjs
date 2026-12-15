@@ -8,19 +8,21 @@ import test from "node:test";
 import { promisify } from "node:util";
 
 const exec = promisify(execFile);
-const skill = new URL("../plugins/issue-to-merge/skills/pr-check/SKILL.md", import.meta.url);
+const skills = new URL("../plugins/issue-to-merge/skills/", import.meta.url);
 const prUrl = "https://github.com/upstream/project/pull/7";
 
-test("documented CI snapshots return only the selected PR's reported checks without waiting", {
+const cliOptions = {
   skip: process.platform === "win32" && "fixture uses a Unix-domain socket"
-}, async (t) => {
+};
+
+async function cliFixture(t) {
   // Exercise a private directory longer than a Unix socket address, even with a short TMPDIR.
   const dir = await mkdtemp(join(tmpdir(), `pr-check-${"x".repeat(108)}`));
   const originalCwd = process.cwd();
-  let server;
+  const server = createServer();
   t.after(async () => {
     try {
-      if (server?.listening) await new Promise((resolve) => server.close(resolve));
+      if (server.listening) await new Promise((resolve) => server.close(resolve));
     } finally {
       process.chdir(originalCwd);
       await rm(dir, { recursive: true, force: true });
@@ -36,6 +38,12 @@ test("documented CI snapshots return only the selected PR's reported checks with
     GH_TELEMETRY: "false", GH_NO_UPDATE_NOTIFIER: "1", GH_PROMPT_DISABLED: "1", GH_PAGER: "cat",
     HTTPS_PROXY: "http://127.0.0.1:1", HTTP_PROXY: "http://127.0.0.1:1"
   };
+  await new Promise((resolve, reject) => { server.once("error", reject); server.listen(socket, resolve); });
+  return { server, env, cwd: dir };
+}
+
+test("documented CI snapshots return only the selected PR's reported checks without waiting", cliOptions, async (t) => {
+  const { server, env, cwd } = await cliFixture(t);
   const check = (name, status, conclusion, isRequired) => ({
     __typename: "CheckRun", name, status, conclusion, isRequired,
     startedAt: "2025-01-01T00:00:00Z", detailsUrl: "https://example.invalid/run"
@@ -47,7 +55,7 @@ test("documented CI snapshots return only the selected PR's reported checks with
   const forkOnly = check("fork-only", "COMPLETED", "SUCCESS", true);
   let rows = [];
   let reads = 0;
-  server = createServer(async (req, res) => {
+  server.on("request", async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const { query = "", variables = {} } = JSON.parse(Buffer.concat(chunks).toString() || "{}");
@@ -71,11 +79,10 @@ test("documented CI snapshots return only the selected PR's reported checks with
     }
     res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ data }));
   });
-  await new Promise((resolve, reject) => { server.once("error", reject).listen(socket, resolve); });
 
   // Exercise the shipped interface, not a second implementation of its decision rules.
   // Run only the one-shot read command as argv. No shell, credentials, live PR or event subscription.
-  const md = await readFile(skill, "utf8");
+  const md = await readFile(new URL("pr-check/SKILL.md", skills), "utf8");
   const examples = [...md.matchAll(/^```bash\r?\n([\s\S]*?)^```/gm)]
     .flatMap(([, block]) => block.trim().split(/\r?\n/));
   const commands = examples.map((line) => line.trim().split(/\s+/)).filter(([bin, group, op]) =>
@@ -100,7 +107,7 @@ test("documented CI snapshots return only the selected PR's reported checks with
       const expected = wantRequired ? requiredPairs : [...requiredPairs, ...optionalPairs];
       let output;
       try {
-        output = (await exec(bin, args, { env, cwd: dir, timeout: 5000 })).stdout;
+        output = (await exec(bin, args, { env, cwd, timeout: 5000 })).stdout;
       } catch (error) {
         if (error.code === "ENOENT" && !process.env.CI) return t.skip("GitHub CLI is not installed");
         // Some versions signal pending/failed checks with a nonzero exit but still return rows.
@@ -111,6 +118,39 @@ test("documented CI snapshots return only the selected PR's reported checks with
       assert.equal(reads, 1, "a CI snapshot must not wait on other jobs");
       const actual = JSON.parse(output).map(({ name, bucket }) => `${name}:${bucket}`).sort();
       assert.deepEqual(actual, expected.toSorted());
+    }
+  }
+});
+
+test("issue examples target the selected repository even from a fork", cliOptions, async (t) => {
+  const { server, env, cwd } = await cliFixture(t);
+  const targets = [];
+  server.on("request", async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const { variables = {} } = JSON.parse(Buffer.concat(chunks).toString() || "{}");
+    if (variables.owner) targets.push([variables.owner, variables.name ?? variables.repo]);
+    // Reject the initial lookup: no issue creation or other mutation ever succeeds.
+    res.writeHead(403).end("fixture denied");
+  });
+
+  const repo = "upstream/project";
+  const inputs = new Map([
+    ['"$ISSUE_REPO"', repo], ['"$CURRENT_USER"', "reporter"], ["<user>", "reporter"],
+    ['"<title>"', "Example"], ['"$ISSUE_BODY_FILE"', "config.yml"],
+    ["<issue-url>", `https://github.com/${repo}/issues/7`]
+  ]);
+  for (const [name, action] of [["issue-select", "list"], ["issue-create", "create"], ["issue-create", "view"]]) {
+    const md = await readFile(new URL(`${name}/SKILL.md`, skills), "utf8");
+    const lines = md.split(/\r?\n/).map((s) => s.trim()).filter((s) => s.startsWith(`gh issue ${action} `));
+    assert.ok(lines.length, `missing ${action} example`);
+    for (const line of lines) {
+      const args = line.split(/\s+/).slice(1).map((arg) => inputs.get(arg) ?? arg);
+      targets.length = 0;
+      const result = await exec("gh", args, { env, cwd, timeout: 5000 }).catch((e) => e);
+      if (result.code === "ENOENT" && !process.env.CI) return t.skip("GitHub CLI is not installed");
+      assert.match(result.stderr, /403/, action);
+      assert.deepEqual(targets, [["upstream", "project"]], action);
     }
   }
 });

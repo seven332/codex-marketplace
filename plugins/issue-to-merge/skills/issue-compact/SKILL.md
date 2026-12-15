@@ -12,7 +12,7 @@ Use this skill when the user asks to compact or consolidate an open GitHub issue
 1. Determine the issue number from the user request or conversation context. Ask if unclear.
 2. Fetch issue content:
    ```bash
-   gh issue view <issue-number> \
+   gh issue view <issue-url> \
      --json number,title,body,state,comments,updatedAt,parent,subIssues,subIssuesSummary,blockedBy,blocking,url
    ```
 3. Analyze the issue body, comments, and relevant conversation context.
@@ -49,7 +49,7 @@ Use this skill when the user asks to compact or consolidate an open GitHub issue
    prepared, regenerate the compacted body; never overwrite newer issue state with the stale draft.
    Skip an unchanged body; otherwise update it:
    ```bash
-   gh issue edit <issue-number> --body-file "$ISSUE_COMPACT_FILE"
+   gh issue edit <issue-url> --body-file "$ISSUE_COMPACT_FILE"
    ```
 9. Verify the saved body and any updated phases/state. Remove only superseded
    agent-generated comments whose useful facts, current decisions, and unresolved concerns have
