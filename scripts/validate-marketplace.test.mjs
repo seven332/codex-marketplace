@@ -823,6 +823,7 @@ test("accepts block scalar skill descriptions", () => {
 name: demo-skill
 description: |-
 
+  ---
   Demo skill.
 ---
 
@@ -837,11 +838,27 @@ Run the demo workflow.
   });
 });
 
+test("an indented separator in a description cannot supply the skill body", () => {
+  withFixture((root) => {
+    writeFileSync(
+      join(root, "plugins/demo-plugin/skills/demo-skill/SKILL.md"),
+      "---\nname: demo-skill\ndescription: |-\n  Intro\n  ---\n  More\n---\n"
+    );
+
+    const result = validateRepository(root);
+
+    assert.equal(result.ok, false);
+    assert.equal(result.skillCount, 0);
+    assert.match(result.errors.join("\n"), /body is required/);
+  });
+});
+
 test("accepts unquoted skill descriptions containing colon-space", () => {
   withFixture((root) => {
     for (const value of [
       "AWS deployment patterns: ECS Fargate, Lambda, and S3",
       "Tools: `cli` or `node`",
+      "部署示例: `cli`",
       'Deploy to: "AWS" and GCP'
     ]) {
       writeFileSync(
@@ -863,6 +880,11 @@ test("rejects malformed YAML even when both skill fields are present", () => {
       'description: "unfinished',
       'description: "unfinished: text',
       "description: [wrong: type",
+      "description: *missing : more",
+      "description: ? key: value",
+      "description: &label key: value",
+      "description: @invalid: value",
+      "description: |-\n  Intro\n  ---\nmetadata: [",
       "description: First\ndescription: Second",
       "description: Deploy to: AWS\nmetadata: [",
       "description: Deploy to: AWS\ndescription: Second",

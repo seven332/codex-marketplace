@@ -96,6 +96,7 @@ same validation in GitHub Actions.
 
 The local validator requires `.codex-plugin/plugin.json` to resolve inside its plugin.
 Use valid YAML for `SKILL.md` frontmatter and optional `agents/openai.yaml` metadata.
+Close frontmatter with an unindented `---`; indented lines belong to the YAML content.
 The validator also accepts plain one-line descriptions such as `description: Deploy to: AWS`;
 prefer quoting the description for portability. If present, `interface.default_prompt` must
 mention the exact skill as `$skill-name` or `$plugin-name:skill-name`.

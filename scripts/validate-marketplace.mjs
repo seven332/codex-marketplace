@@ -125,7 +125,7 @@ function extractSkillFrontmatter(content) {
 
   const frontmatterLines = [];
   for (let index = 1; index < lines.length; index += 1) {
-    if (lines[index].trim() === "---") {
+    if (lines[index].trimEnd() === "---") {
       if (frontmatterLines.length === 0) {
         return null;
       }
@@ -143,13 +143,19 @@ function extractSkillFrontmatter(content) {
 function parseSkillFrontmatter(lines) {
   const source = lines.join("\n");
   const document = parseDocument(source, { prettyErrors: false });
-  if (document.errors[0]?.code !== "BLOCK_AS_IMPLICIT_KEY") {
+  const [error, next] = document.errors;
+  if (error?.code !== "BLOCK_AS_IMPLICIT_KEY") {
     return document;
   }
 
-  // A colon in plain prose can cause cascading errors. Quote only that description
-  // and reparse the entire document so errors in other fields still surface.
-  const corrected = source.replace(/^description:[ \t]+([^\s"'[{].*?:[ \t]+.*)$/m, (_, value) =>
+  // Recover only when plain prose before the colon was parsed as a mapping key.
+  // Errors after the colon can be cascading; an invalid start is not prose.
+  const key = document.get("description", true)?.items?.[0]?.key;
+  const start = error.pos[0];
+  if (key?.type !== "PLAIN" || key.range[0] !== start || next?.pos[0] === start) {
+    return document;
+  }
+  const corrected = source.replace(/^description:[ \t]+(\S.*?:[ \t]+.*)$/m, (_, value) =>
     "description: " + JSON.stringify(value)
   );
   return corrected === source ? document : parseDocument(corrected, { prettyErrors: false });
