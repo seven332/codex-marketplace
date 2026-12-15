@@ -44,6 +44,8 @@ enable it. Cover these six passes in that review of the **whole submitted change
 4. Timing and performance: check races, deadlocks, flaky tests, needless waiting and regressions.
 5. Resources and security: check cleanup, I/O, path safety, authorization and sensitive output.
 6. Maintainability: challenge special cases, duplication, shortcuts and unnecessary abstractions.
+   Flag redundant defensive checks. Does a rare case justify complicating the common path,
+   or would a clear error suffice?
 
 Record evidence or non-applicability per pass. Read the current
 `<codex-work>/reviews/YYYYMMDD/pr-<number>/` reports; prior reports or verdicts cannot replace

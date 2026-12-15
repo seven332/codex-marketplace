@@ -127,7 +127,6 @@ conflict when it matters to the review.
 
 - Premature abstractions, broad helpers, duplicated business rules, dead code, and options added
   without current callers.
-- Changes that make the common path harder to understand in order to support speculative cases.
 - Large mixed-purpose commits that combine behavior changes, formatting, renames, and refactors.
 - New dependencies where a standard library, existing local helper, or smaller scoped change would
   suffice.
@@ -157,6 +156,12 @@ conflict when it matters to the review.
    - Trace callers and public entry points.
    - Check data validation, error propagation, concurrency, IO, authorization, and state changes.
    - Inspect tests for meaningful coverage of behavior and failure modes.
+   - Before keeping or recommending a defensive branch, check what can actually fail given
+     the callers and their contracts. Flag redundant guards and speculative fallbacks.
+   - Weigh the likelihood and impact of a rare case against the complexity it adds to the
+     common path. If stopping is safe and recovery is not required, prefer a clear error
+     or let the original error propagate instead of adding retries or fallbacks. Preserve
+     necessary boundary checks, cleanup and rollback.
 6. Track issue counts by rubric category so summaries show the shape of the risk, not just a list
    of findings.
 7. Report findings in severity order:
@@ -239,8 +244,8 @@ git show --stat output
 
 - Location: `path/file.ext:42`
 - Category: Tests
-- Impact: Explain the concrete failing scenario.
-- Recommendation: Describe the smallest credible fix.
+- Impact: Explain the concrete failure or maintenance cost.
+- Recommendation: Describe the simplest sound fix for the root cause, not the smallest diff.
 
 ## Category Notes
 
@@ -335,7 +340,7 @@ For review tasks, use this structure:
 ```markdown
 Findings:
 - P1 `path/file.ext:42` Short issue title.
-  Explain impact and the concrete failing scenario.
+  Explain the concrete failure or maintenance cost.
   Suggested fix: ...
 
 Open questions:
