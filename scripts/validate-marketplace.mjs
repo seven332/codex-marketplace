@@ -140,109 +140,18 @@ function extractSkillFrontmatter(content) {
   return null;
 }
 
-function unquoteYamlScalar(value) {
-  if (value.length < 2) {
-    return value;
+function parseSkillFrontmatter(lines) {
+  const source = lines.join("\n");
+  const document = parseDocument(source, { prettyErrors: false });
+  if (!document.errors.length || document.errors.some((e) => e.code !== "BLOCK_AS_IMPLICIT_KEY")) {
+    return document;
   }
 
-  if (value.startsWith('"') && value.endsWith('"')) {
-    try {
-      return JSON.parse(value);
-    } catch {
-      return value.slice(1, -1);
-    }
-  }
-
-  if (value.startsWith("'") && value.endsWith("'")) {
-    return value.slice(1, -1).replaceAll("''", "'");
-  }
-
-  return value;
-}
-
-function stripYamlLineComment(value) {
-  let quote = null;
-  for (let index = 0; index < value.length; index += 1) {
-    const character = value[index];
-    if (quote === '"') {
-      if (character === '"' && value[index - 1] !== "\\") {
-        quote = null;
-      }
-      continue;
-    }
-    if (quote === "'") {
-      if (character === "'" && value[index + 1] === "'") {
-        index += 1;
-      } else if (character === "'") {
-        quote = null;
-      }
-      continue;
-    }
-    if (character === '"' || character === "'") {
-      quote = character;
-      continue;
-    }
-    if (character === "#" && (index === 0 || /\s/.test(value[index - 1]))) {
-      return value.slice(0, index).trim();
-    }
-  }
-
-  return value.trim();
-}
-
-function looksLikeNonStringYamlScalar(value) {
-  const lowerValue = value.toLowerCase();
-  return (
-    lowerValue === "null" ||
-    lowerValue === "~" ||
-    lowerValue === "true" ||
-    lowerValue === "false" ||
-    /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$/i.test(value) ||
-    value.startsWith("[") ||
-    value.startsWith("{")
+  // Allow a plain one-line description like "Deploy to: AWS", not arbitrary invalid YAML.
+  const corrected = source.replace(/^description:[ \t]+([^\s"'[{].*?:[ \t]+.*)$/m, (_, value) =>
+    "description: " + JSON.stringify(value)
   );
-}
-
-function readBlockScalar(lines, startIndex) {
-  const blockLines = [];
-  for (let index = startIndex; index < lines.length; index += 1) {
-    const line = lines[index];
-    if (!line.trim()) {
-      blockLines.push(line);
-      continue;
-    }
-    if (/^[A-Za-z][\w-]*:/.test(line)) {
-      break;
-    }
-    if (/^\s/.test(line)) {
-      blockLines.push(line);
-    } else {
-      break;
-    }
-  }
-
-  return blockLines.join("\n").trim();
-}
-
-function readFrontmatterValueFallback(lines, key) {
-  for (let index = 0; index < lines.length; index += 1) {
-    const match = lines[index].match(/^([A-Za-z][\w-]*):\s*(.*)$/);
-    if (!match || match[1] !== key) {
-      continue;
-    }
-
-    const rawValue = match[2].trim();
-    if (/^[|>][+-]?$/.test(rawValue)) {
-      return readBlockScalar(lines, index + 1);
-    }
-    const value = stripYamlLineComment(rawValue);
-    if (looksLikeNonStringYamlScalar(value)) {
-      return undefined;
-    }
-    return unquoteYamlScalar(value).trim();
-  }
-
-  return undefined;
+  return corrected === source ? document : parseDocument(corrected, { prettyErrors: false });
 }
 
 function scalarStringFromYamlDocument(document, key) {
@@ -254,19 +163,16 @@ function scalarStringFromYamlDocument(document, key) {
   return value.value.trim();
 }
 
-function readFrontmatterValues(lines) {
-  const document = parseDocument(lines.join("\n"), { prettyErrors: false });
-  if (document.errors.length > 0) {
-    return {
-      name: readFrontmatterValueFallback(lines, "name"),
-      description: readFrontmatterValueFallback(lines, "description")
-    };
+function validateYaml(document, label, fail) {
+  if (document.errors.length) {
+    fail(`${label} is not valid YAML: ${document.errors[0].message}`);
+    return;
   }
-
-  return {
-    name: scalarStringFromYamlDocument(document, "name"),
-    description: scalarStringFromYamlDocument(document, "description")
-  };
+  try {
+    return document.toJS();
+  } catch (error) {
+    fail(`${label} is not valid YAML: ${error.message}`);
+  }
 }
 
 function skillFileLabel(skillsPath, skillDirName) {
@@ -338,12 +244,10 @@ function validateAgentsOpenaiYaml(pluginName, skillsPath, skillDirName, skillDir
   }
 
   const document = parseDocument(readFileSync(metadataPath, "utf8"), { prettyErrors: false });
-  if (document.errors.length > 0) {
-    fail(`${pluginName}: ${label} is not valid YAML: ${document.errors[0].message}`);
+  const metadata = validateYaml(document, `${pluginName}: ${label}`, fail);
+  if (metadata === undefined) {
     return false;
   }
-
-  const metadata = document.toJS();
   if (!isObject(metadata)) {
     fail(`${pluginName}: ${label} must contain a YAML object`);
     return false;
@@ -402,12 +306,14 @@ function validateAgentsOpenaiYaml(pluginName, skillsPath, skillDirName, skillDir
     }
   }
 
-  if (
-    typeof interfaceConfig.default_prompt === "string" &&
-    !interfaceConfig.default_prompt.includes(`$${skillDirName}`)
-  ) {
-    fail(`${pluginName}: ${label}/interface/default_prompt must mention $${skillDirName}`);
-    isValid = false;
+  if (typeof interfaceConfig.default_prompt === "string") {
+    const mentions = interfaceConfig.default_prompt.match(/\$[\w-]+(?::[\w-]+)*/g) ?? [];
+    const short = `$${skillDirName}`;
+    const qualified = `$${pluginName}:${skillDirName}`;
+    if (!mentions.includes(short) && !mentions.includes(qualified)) {
+      fail(`${pluginName}: ${label}/interface/default_prompt must mention ${short} or ${qualified}`);
+      isValid = false;
+    }
   }
 
   return isValid;
@@ -438,7 +344,12 @@ function validateSkillFile(pluginName, skillsPath, skillDirName, skillPath, fail
     return false;
   }
 
-  const { name: skillName, description } = readFrontmatterValues(frontmatter.frontmatterLines);
+  const document = parseSkillFrontmatter(frontmatter.frontmatterLines);
+  if (validateYaml(document, `${pluginName}: ${label} frontmatter`, fail) === undefined) {
+    return false;
+  }
+  const skillName = scalarStringFromYamlDocument(document, "name");
+  const description = scalarStringFromYamlDocument(document, "description");
 
   let isValid = true;
   if (skillName !== skillDirName) {
@@ -603,7 +514,8 @@ export function validateRepository(root = defaultRepoRoot) {
       continue;
     }
 
-    if (!isInsideOrSameDirectory(realRepoRoot, realpathSync(pluginRoot))) {
+    const realPluginRoot = realpathSync(pluginRoot);
+    if (!isInsideOrSameDirectory(realRepoRoot, realPluginRoot)) {
       fail(`${entry.name}: source.path must not resolve outside the repository`);
       continue;
     }
@@ -611,6 +523,11 @@ export function validateRepository(root = defaultRepoRoot) {
     const manifestPath = join(pluginRoot, ".codex-plugin/plugin.json");
     if (!existsSync(manifestPath)) {
       fail(`${entry.name}: missing .codex-plugin/plugin.json`);
+      continue;
+    }
+
+    if (!isInsideDirectory(realPluginRoot, realpathSync(manifestPath))) {
+      fail(`${entry.name}: .codex-plugin/plugin.json must not resolve outside the plugin directory`);
       continue;
     }
 
