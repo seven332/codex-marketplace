@@ -11,7 +11,7 @@ Return one read-only snapshot by default. Resolve the PR URL. Read both reposito
 refs and **tip SHAs** before and after collecting evidence, even for CI alone:
 
 ```bash
-gh pr view <pr-url> --json url,baseRefName,baseRefOid,headRepository,headRefName,headRefOid
+gh pr view <pr-url> --json id,url,baseRefName,baseRefOid,headRepository,headRefName,headRefOid
 ```
 
 Discard mixed snapshots and report drift. A new tip on the same base branch can change
@@ -20,8 +20,10 @@ this alone is neither a retarget nor a reason to rebase. A different target requ
 
 For a full check:
 
-- Read the [PR lifecycle](../../references/pr-lifecycle.md), draft status, requested reviews,
-  required and outstanding approvals, changes requested, conflicts and mergeability.
+- Check the [PR lifecycle](../../references/pr-lifecycle.md) before and after the snapshot;
+  report queue policy, actual entry and auto-merge separately. Recheck on drift even at the
+  same SHA. Include draft status, requested reviews, required and outstanding approvals,
+  changes requested, conflicts and mergeability.
 - [Inspect feedback](../../references/pr-feedback.md#inspect), including inline threads.
   Return the findings and thread identities, without replying or resolving.
 - Report CI independently as below. A narrower status request may skip unrelated evidence;

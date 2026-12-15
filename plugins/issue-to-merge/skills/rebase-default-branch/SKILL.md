@@ -10,15 +10,19 @@ description: Rebase the current feature branch onto the latest repository defaul
 1. Check the current branch and working tree with `git status --short --branch`. For a pushed
    branch, resolve one effective `PUSH_URL` (`git remote get-url --push --all <remote>`) and
    destination ref. Record the ref's live tip there; stop unless it is in local history.
-   For a PR branch, apply the [PR lifecycle](../../references/pr-lifecycle.md); do not rewrite
-   a scheduled head. For conflict recovery require the checked-out branch and push destination
-   to match the PR's head repository/ref, with both tips at `headRefOid`.
+   For a PR branch, require a [writable PR](../../references/pr-lifecycle.md). Verify the
+   checked-out branch and push destination match its head repository/ref at `headRefOid`.
+   Only for a direct request that also authorizes publishing the local-only commits may
+   the local tip be ahead; inspect that range before rebasing. Otherwise stop on mismatch.
+   Auto-merge alone and pending or failed checks do not block an explicit rebase.
+   CI failure alone does not call for one.
 2. Refuse to rebase when uncommitted changes are present. Ask how the user wants to handle them;
    do not stash or discard automatically.
 3. Resolve `BASE_SOURCE`, the full `BASE_REF`, and its `BASE_OID` independently of the push destination:
-   - For PR recovery, require `baseRefName` to be the base repository's default branch. Use a
-     matching fetch remote or its verified clone URL, `refs/heads/<baseRefName>`, and `baseRefOid`.
-   - For a standalone rebase, use the local default branch's configured upstream remote and exact
+   - For a PR, including a direct request, use the **base repository's** default branch
+     even if the local default tracks a fork. Require `baseRefName` to match. Use a matching
+     fetch remote or its verified clone URL, `refs/heads/<baseRefName>`, and `baseRefOid`.
+   - Without a PR, use the local default branch's configured upstream remote and exact
      `refs/heads/...` merge ref. Read its tip with `git ls-remote`, even when the local name differs.
 4. Stop on the default branch. Fetch the selected ref from the verified source; proceed only
    when the fetched commit matches the recorded tip. On a mismatch, refresh the base evidence.
@@ -49,8 +53,9 @@ description: Rebase the current feature branch onto the latest repository defaul
    This skill request, an authorized `pr-merge`, an active `pr-workflow`/`pr-workflow-loop`,
    or `pr-review-fix` recovering a confirmed default-target conflict covers the same-branch
    lease update. On rejection, inspect the remote change instead of
-   refreshing the lease just to retry. Verify the published head equals the validated commit;
-   a rewritten PR head needs fresh review and CI.
+   refreshing the lease just to retry. Verify the published head equals the validated commit.
+   Recheck PR lifecycle and both tips, report any auto-merge or queue change, and require
+   fresh review and CI for the rewritten head. A standalone rebase does not wait for merge.
 
 Do not use `git reset --hard`, `git push --force`, bypass conflicts, or discard changes without
 explicit approval.

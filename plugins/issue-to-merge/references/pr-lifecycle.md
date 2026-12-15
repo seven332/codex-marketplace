@@ -1,24 +1,47 @@
 # PR Lifecycle
 
-Use these rows in order on each fresh observation of the **same PR**. They describe GitHub
-state, not permission to merge. A failed or incomplete read is unknown, not an empty result.
+Resolve the PR once. Use its verified URL or node ID for every read, write and handoff;
+a bare number or branch can select a different PR in a fork. On that host, query the PR
+node (`gh pr view <pr-url> --json id`) with `gh api graphql`:
+
+```graphql
+query($id: ID!) {
+  node(id: $id) {
+    ... on PullRequest {
+      url state baseRefName baseRefOid headRefName headRefOid headRepository { nameWithOwner }
+      isMergeQueueEnabled
+      mergeQueueEntry { id }
+      autoMergeRequest(includeStack: true) { enabledAt pullRequest { id } }
+    }
+  }
+}
+```
+
+Omit `includeStack` on hosts without stack support. Verify both repositories, refs and tips.
+Queue **policy** (`isMergeQueueEnabled`) is not membership. Apply the first matching row;
+failed, partial or ambiguous evidence is unknown, not an empty entry or permission to write.
 
 | Observation | What the caller can do |
 | --- | --- |
 | `MERGED` | Stop waiting. Verify delivery before crediting work or cleaning up. |
 | Closed without merge | Report closure. No repair, submission, or delivery. |
-| Open and queued or covered by auto-merge | Observe only. An authorized merge keeps monitoring; other callers report the active request. Do not push, submit again, cancel, or run a repair. |
-| Open, unscheduled, with a previous attempt | Inspect the timeline, removal reason, and merge-group result for that attempt. Manual cancellation, unexplained removal, or an unresolved group failure blocks retry. A verified recoverable cause returns to the open path. |
-| Open and confirmed unscheduled | Review, repair, or submit only within the caller's authority and after its own gates pass. |
+| Open with a `mergeQueueEntry`, even with auto-merge | Observe only. An authorized merge keeps monitoring; other callers report the queue entry. No updates, cancellation or resubmission. |
+| Open, no entry, covered by `autoMergeRequest` | Writable for authorized PR updates. Leave auto-merge alone. Never merge or enqueue again while it is active. |
+| Open, neither entry nor auto-merge | Writable for authorized PR updates. Only an approved `pr-merge` may submit a merge after its gates pass. |
 
-Resolve the PR once. Pass its verified URL or node ID to every later read, write, and handoff;
-a bare number or branch can select a different PR in a fork.
-Read the base and head repositories, refs and head SHA, not just the branch name. Read queue
-policy (`isMergeQueueEnabled`), entry (`mergeQueueEntry`), and any covering auto-merge request
-(`autoMergeRequest(includeStack: true)` on stack-capable hosts; otherwise `autoMergeRequest`).
-If scheduling or the previous attempt cannot be established, report that before any write.
-This read-only classification does not require merge approval or start a merge wait.
+Writable means the caller may rebase, push, edit or review **within its own authority and
+gates**. Auto-merge grants no authority and may complete independently. This read-only
+classification does not start a merge wait.
 
-On resume, after a wait or write, and immediately before publishing, observe again. A new head
-invalidates old CI and review; a changed target or materially changed intent needs new direction.
+A covering stack request can belong to a different PR. Track its `pullRequest.id` alongside
+`enabledAt`; it still prevents a second submission but grants no authority over other PRs.
+
+Observe again on resume, after waits or writes, and immediately before each write. Re-evaluate
+on drift. Verify the published head; a new head invalidates CI and review. A changed target or
+materially changed intent needs new direction.
+
+If a request or entry disappears while open, report it; never silently restore it. For a prior
+attempt, inspect the timeline, removal reason and merge-group result before continuing. Stop
+writes on unknown history. Manual cancellation, unexplained removal or unresolved group failure
+blocks a merge retry. Retry only for a verified recoverable cause.
 Do not infer completion from an event, a command's exit, an empty queue entry, or green head CI.

@@ -15,6 +15,20 @@ const cliOptions = {
   skip: process.platform === "win32" && "fixture uses a Unix-domain socket"
 };
 
+// Project only the fields selected by this small, unaliased PR query. Keep omitted
+// fields distinct from null, including the owner of a covering auto-merge request.
+function lifecycleResponse(query, variables, { id, ...pr }) {
+  const selection = query.replace(/#[^\n]*|,/g, " ").replace(/\s*([{}():])\s*/g, "$1");
+  if (variables.id !== id || !selection.includes("node(id:$id){")) return null;
+  const fields = new Set(selection.match(/\w+/g));
+  const node = Object.fromEntries(Object.entries(pr).filter(([key]) => fields.has(key)));
+  if (!selection.includes("headRepository{nameWithOwner}")) delete node.headRepository;
+  if (!selection.includes("mergeQueueEntry{id}")) delete node.mergeQueueEntry;
+  const request = selection.match(/autoMergeRequest\(includeStack:true\)\{((?:[^{}]|\{[^{}]*\})*)\}/)?.[1];
+  if (!request?.includes("pullRequest{id}") || !/\benabledAt\b/.test(request)) delete node.autoMergeRequest;
+  return node;
+}
+
 async function cliFixture(t) {
   // Exercise a private directory longer than a Unix socket address, even with a short TMPDIR.
   const dir = await mkdtemp(join(tmpdir(), `pr-check-${"x".repeat(108)}`));
@@ -42,7 +56,7 @@ async function cliFixture(t) {
   return { server, env, cwd: dir };
 }
 
-test("documented CI snapshots return only the selected PR's reported checks without waiting", cliOptions, async (t) => {
+test("documented snapshots isolate the selected PR's checks and lifecycle", cliOptions, async (t) => {
   const { server, env, cwd } = await cliFixture(t);
   const check = (name, status, conclusion, isRequired) => ({
     __typename: "CheckRun", name, status, conclusion, isRequired,
@@ -55,6 +69,7 @@ test("documented CI snapshots return only the selected PR's reported checks with
   const forkOnly = check("fork-only", "COMPLETED", "SUCCESS", true);
   const headRefOid = "1234567890abcdef1234567890abcdef12345678";
   let baseRefOid = "a".repeat(40);
+  let lifecycleNode;
   let rows = [];
   let reads = 0;
   server.on("request", async (req, res) => {
@@ -69,6 +84,8 @@ test("documented CI snapshots return only the selected PR's reported checks with
       const contexts = { nodes, pageInfo: { hasNextPage: false } };
       const commit = { oid: headRefOid, statusCheckRollup: { contexts } };
       data = { node: { statusCheckRollup: { nodes: [{ commit }] } } };
+    } else if (lifecycleNode) {
+      data = { node: lifecycleResponse(query, variables, lifecycleNode) };
     } else if (query.includes("pullRequest(")) {
       const { owner, repo, pr_number: number } = variables;
       const exists = ["upstream", "fork"].includes(owner) && repo === "project" && number === 7;
@@ -133,16 +150,42 @@ test("documented CI snapshots return only the selected PR's reported checks with
   const views = examples.filter(([, , op]) => op === "view");
   assert.equal(views.length, 1);
   const [bin, ...args] = views[0];
+  let snapshot;
   for (const tip of [baseRefOid, "b".repeat(40)]) {
     baseRefOid = tip;
     const { stdout } = await exec(bin, args, { env, cwd, timeout: 5000 });
-    const snapshot = JSON.parse(stdout);
+    snapshot = JSON.parse(stdout);
+    assert.equal(snapshot.id, "PR_upstream");
     assert.equal(snapshot.url, prUrl);
     assert.equal(snapshot.baseRefName, "main");
     assert.equal(snapshot.baseRefOid, tip);
     assert.equal(snapshot.headRepository.nameWithOwner, "fork/project");
     assert.equal(snapshot.headRefName, "feature");
     assert.equal(snapshot.headRefOid, headRefOid);
+  }
+
+  // Queue membership and a covering request can change independently on the same head.
+  const lifecycle = await readFile(new URL("../references/pr-lifecycle.md", skills), "utf8");
+  const query = lifecycle.match(/^```graphql\r?\n([\s\S]*?)^```/m)?.[1];
+  assert.ok(query, "missing lifecycle query");
+  const request = { enabledAt: "2025-01-01T00:00:00Z", pullRequest: { id: snapshot.id } };
+  const stack = {
+    ...snapshot, id: "PR_stack", url: "https://github.com/upstream/project/pull/8",
+    headRepository: { nameWithOwner: "upstream/project" }
+  };
+  const covering = { ...request, pullRequest: { id: "PR_above" } };
+  const entry = { id: "Q7" };
+  for (const [isMergeQueueEnabled, mergeQueueEntry, autoMergeRequest, pr = snapshot] of [
+    [false, null, request], [true, null, null], [true, null, request],
+    [true, entry, request], [true, entry, null], [true, null, null],
+    [true, null, covering, stack], [true, entry, covering, stack]
+  ]) {
+    lifecycleNode = { ...pr, state: "OPEN", isMergeQueueEnabled, mergeQueueEntry, autoMergeRequest };
+    const { id, ...expected } = lifecycleNode;
+    const { stdout } = await exec("gh", [
+      "api", "graphql", "--hostname", new URL(pr.url).hostname, "-f", `id=${id}`, "-f", `query=${query}`
+    ], { env, cwd, timeout: 5000 });
+    assert.deepEqual(JSON.parse(stdout).data.node, expected);
   }
 });
 
