@@ -40,7 +40,7 @@ the verified PR host (`PR_HOST`) and node ID (`PR_ID`). Set `CHECKS_QUERY` to th
 [checks.graphql](checks.graphql) next to this skill. The embedded filter runs in `gh`:
 
 ```bash
-gh api graphql --hostname "$PR_HOST" --paginate -f id="$PR_ID" -F query=@"$CHECKS_QUERY" --jq '
+gh api graphql --hostname "$PR_HOST" --include --paginate -f id="$PR_ID" -F query=@"$CHECKS_QUERY" --jq '
   def bucket:
     if . == "SUCCESS" then "pass"
     elif . == "SKIPPED" or . == "NEUTRAL" then "skipping"
@@ -58,14 +58,21 @@ gh api graphql --hostname "$PR_HOST" --paginate -f id="$PR_ID" -F query=@"$CHECK
      (if .__typename == "CheckRun" then
         (if .status == "COMPLETED" then .conclusion else .status end)
       elif .__typename == "StatusContext" then .state else null end) as $state |
-     {id, name:(.name // .context), isRequired, state:$state, bucket:($state | bucket),
-      link:(.detailsUrl // .targetUrl), appId:.checkSuite.app.databaseId} ] }'
+     {id, kind:.__typename, name:(.name // .context), isRequired, state:$state,
+      bucket:($state | bucket), link:(.detailsUrl // .targetUrl),
+      time:(.startedAt // .createdAt), appId:.checkSuite.app.databaseId,
+      suite:.checkSuite.id, run:.checkSuite.workflowRun} ] }'
 ```
 
-Require success, all pages through the final cursor, matching PR ID and head OID on every
-page, and the expected total of distinct context IDs. Split by boolean `isRequired` locally.
-Unknown results, missing flags, drift or partial output cannot pass. A verified null rollup
-means no reports, not proof of no requirements.
+Read each JSON page separately from its [rate headers](../../references/github-reads.md#rate-limits).
+Require success, a final page, matching PR ID and head OID on every page, and the expected
+total of distinct context IDs. Unknown results, missing flags, drift or partial output cannot
+pass. A verified null rollup means no reports, not proof of no requirements.
+
+Across all pages, exclude only attempts proven superseded by a newer result for the same
+job or status. Compare kind, name, source, workflow, event, run and time; never deduplicate
+by name or page order. If ambiguous, verify the current attempts with the provider or
+report unknown. Split the current results by boolean `isRequired` locally.
 
 Reconcile these results with the PR's effective base-branch protection and active rulesets, the
 commit GitHub evaluates, and the required source when specified. Keep optional checks and

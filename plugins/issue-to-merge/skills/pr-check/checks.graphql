@@ -13,12 +13,16 @@ query Checks($id: ID!, $endCursor: String) {
                 nodes {
                   __typename
                   ... on CheckRun {
-                    id name status conclusion detailsUrl
-                    checkSuite { app { databaseId } }
+                    id name status conclusion detailsUrl startedAt
+                    checkSuite {
+                      id
+                      app { databaseId }
+                      workflowRun { id event workflow { id } }
+                    }
                     isRequired(pullRequestId: $id)
                   }
                   ... on StatusContext {
-                    id context state targetUrl
+                    id context state targetUrl createdAt
                     isRequired(pullRequestId: $id)
                   }
                 }

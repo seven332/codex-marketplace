@@ -40,12 +40,15 @@ const schema = buildSchema(`
   union Context = CheckRun | StatusContext
   type CheckRun {
     id: ID!, name: String!, status: String!, conclusion: String, detailsUrl: String
-    checkSuite: Suite!, isRequired(pullRequestId: ID): Boolean!
+    startedAt: String, checkSuite: Suite!, isRequired(pullRequestId: ID): Boolean!
   }
-  type Suite { app: App }
+  type Suite { id: ID!, app: App, workflowRun: WorkflowRun }
+  type WorkflowRun { id: ID!, event: String!, workflow: Workflow! }
+  type Workflow { id: ID! }
   type App { databaseId: Int }
   type StatusContext {
-    id: ID!, context: String!, state: String!, targetUrl: String, isRequired(pullRequestId: ID): Boolean!
+    id: ID!, context: String!, state: String!, targetUrl: String, createdAt: String!
+    isRequired(pullRequestId: ID): Boolean!
   }
 `);
 
@@ -82,6 +85,7 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
   let baseRefOid = "a".repeat(40);
   let node;
   let requests = 0;
+  let throttlePageTwo = false;
 
   server.on("request", async (req, res) => {
     requests++;
@@ -90,6 +94,12 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
     const { query = "", variables = {} } = JSON.parse(Buffer.concat(chunks).toString() || "{}");
     let data;
     if (node) {
+      if (throttlePageTwo && variables.endCursor === "next") {
+        return res.writeHead(200, {
+          "content-type": "application/json", "Retry-After": "90",
+          "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1800000000"
+        }).end(JSON.stringify({ errors: [{ type: "RATE_LIMIT", message: "API rate limit exceeded" }] }));
+      }
       const result = await graphql({ schema, source: query, variableValues: variables, rootValue: { node } });
       res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
       return;
@@ -156,12 +166,14 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
     requests = 0;
     const { stdout } = await exec("gh", [...ciArgs, command[2]], { env, cwd, timeout: 5000 });
     assert.equal(requests, pageCount, "one HTTP request per CI page");
-    return stdout.trim().split("\n").map(line => JSON.parse(line));
+    const pages = stdout.split(/\r?\n/).filter(line => line.startsWith("{")).map(line => JSON.parse(line));
+    assert.equal(pages.length, pageCount);
+    return pages;
   };
   const required = value => ({ pullRequestId }) => pullRequestId === snapshot.id ? value : null;
   const check = (name, status, conclusion, value) => ({
     __typename: "CheckRun", name, status, conclusion, id: "run:" + name, isRequired: required(value),
-    detailsUrl: "https://example.invalid/run", checkSuite: { app: { databaseId: 42 } }
+    detailsUrl: "https://example.invalid/run", checkSuite: { id: "suite", app: { databaseId: 42 } }
   });
   const unit = check("unit", "COMPLETED", "SUCCESS", true);
   const lint = check("lint", "COMPLETED", "SUCCESS", false);
@@ -169,7 +181,7 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
   const built = { ...build, status: "COMPLETED", conclusion: "SUCCESS" };
   const legacy = {
     __typename: "StatusContext", context: "other", state: "ERROR", id: "status:other",
-    isRequired: required(true), targetUrl: "https://example.invalid/status"
+    isRequired: required(true), targetUrl: "https://example.invalid/status", createdAt: "2026-01-01T00:00:00Z"
   };
 
   let calls;
@@ -234,16 +246,56 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
   assert.equal(first.checks[0].link, unit.detailsUrl);
   assert.deepEqual(last.checks, [{
     name: legacy.context, state: "ERROR", bucket: "fail", id: legacy.id,
-    isRequired: true, link: legacy.targetUrl, appId: null
+    isRequired: true, link: legacy.targetUrl, appId: null, kind: "StatusContext",
+    time: legacy.createdAt, suite: null, run: null
   }]);
   assert.equal(last.pageInfo.hasNextPage, false);
+
+  // Preserve provenance across pages: a retry and a different workflow can share a name.
+  const run = { id: "R1", event: "pull_request", workflow: { id: "W1" } };
+  const old = {
+    ...unit, id: "old", conclusion: "FAILURE", startedAt: "2026-01-01T00:00:00Z",
+    checkSuite: { ...unit.checkSuite, workflowRun: run }
+  };
+  const retry = { ...old, id: "retry", conclusion: "SUCCESS", startedAt: "2026-01-01T01:00:00Z" };
+  const other = {
+    ...old, id: "other", checkSuite: {
+      ...unit.checkSuite, id: "another", workflowRun: { ...run, id: "R2", workflow: { id: "W2" } }
+    }
+  };
+  respond([retry, ...many.slice(1), other, old]);
+  const sameName = (await read(2)).flatMap(page => page.checks).filter(row => row.name === unit.name);
+  assert.deepEqual(sameName.map(({ id, kind, run, suite, time, bucket }) => [id, kind, run, suite, time, bucket]), [
+    ["retry", "CheckRun", run, "suite", retry.startedAt, "pass"],
+    ["other", "CheckRun", other.checkSuite.workflowRun, "another", old.startedAt, "fail"],
+    ["old", "CheckRun", run, "suite", old.startedAt, "fail"]
+  ]);
 
   // A changed tip must be visible even if the required result is on a later page.
   respond([...many, unit], "f".repeat(40));
   const changed = await read(2);
   assert.notEqual(changed[0].oid, changed[1].oid);
   respond([...many, { ...unit, isRequired: null }]);
-  await assert.rejects(read, /isRequired|incomplete CI response/);
+  await assert.rejects(read(2), error => {
+    assert.equal(requests, 2);
+    assert.equal(error.code, 1);
+    assert.match(error.stderr, /CheckRun\.isRequired/);
+    return true;
+  });
+
+  // Even HTTP 200 can mean stop. Keep the failed page's headers without a quota probe.
+  respond([...many, unit]);
+  throttlePageTwo = true;
+  await assert.rejects(read(2), error => {
+    assert.equal(requests, 2);
+    assert.equal(error.code, 1);
+    assert.match(error.stderr, /rate limit exceeded/i);
+    assert.match(error.stdout, /retry-after: 90/i);
+    assert.match(error.stdout, /x-ratelimit-remaining: 0/i);
+    assert.match(error.stdout, /x-ratelimit-reset: 1800000000/i);
+    return true;
+  });
+  throttlePageTwo = false;
 
   // Queue membership and a covering request can change independently on the same head.
   const lifecycle = await readFile(new URL("../references/pr-lifecycle.md", skills), "utf8");

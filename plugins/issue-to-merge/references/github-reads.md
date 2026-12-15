@@ -25,10 +25,12 @@ Never grant clearance from a wake-up. Honor cancellation, no-wait and overall li
 
 ## Rate Limits
 
-On a rate limit (including a GraphQL error with HTTP 200), suspend affected calls across
-skills. Respect `Retry-After` and, for exhausted quota, `X-RateLimit-Reset` (Unix seconds).
-Do not probe during the delay. For a secondary limit without a deadline, wait at least
-a minute and double on recurrence. These delays override polling and event wake-ups.
+Keep the affected response's rate headers (`gh api --include`) separate from its body.
+They take precedence over `/rate_limit` summaries. On throttling (even GraphQL HTTP 200),
+suspend affected calls across skills. Wait out `Retry-After` (seconds) and, for exhausted
+quota, `X-RateLimit-Reset` (Unix seconds), whichever is later. If the primary reset is
+unknown, report the blocker rather than probing. For a secondary limit without a deadline,
+wait at least a minute and double on recurrence. No polls or event retries during the delay.
 If waiting is not authorized, exceeds the budget or throttling persists after two retries,
 report the blocker and retry time. Resume with fresh evidence; never replay an uncertain
 write without checking what happened.
