@@ -6,6 +6,9 @@ import { isScalar, parseDocument } from "yaml";
 
 const defaultRepoRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
+// Resolve symlinks and parent segments in the same order as filesystem reads.
+const realpath = realpathSync.native;
+
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -245,7 +248,7 @@ function validateAgentsOpenaiYaml(pluginName, skillsPath, skillDirName, skillDir
     fail(`${pluginName}: ${label} must be a file`);
     return false;
   }
-  if (!isInsideDirectory(realpathSync(skillDirPath), realpathSync(metadataPath))) {
+  if (!isInsideDirectory(realpath(skillDirPath), realpath(metadataPath))) {
     fail(`${pluginName}: ${label} must not resolve outside the skill directory`);
     return false;
   }
@@ -394,7 +397,7 @@ function validateSkillRoot(pluginName, pluginRoot, skillsPath, fail) {
     return 0;
   }
 
-  if (!isInsideDirectory(realpathSync(pluginRoot), realpathSync(skillsRoot))) {
+  if (!isInsideDirectory(realpath(pluginRoot), realpath(skillsRoot))) {
     fail(
       `${pluginName}: manifest.skills path ${skillsPath} must not resolve outside the plugin directory`
     );
@@ -460,7 +463,7 @@ export function validateRepository(root = defaultRepoRoot) {
 
   let realRepoRoot;
   try {
-    realRepoRoot = realpathSync(repoRoot);
+    realRepoRoot = realpath(repoRoot);
   } catch (error) {
     fail(`${repoRoot} is not accessible: ${error.message}`);
     return { ok: false, errors, pluginCount: 0, skillCount: 0 };
@@ -521,7 +524,7 @@ export function validateRepository(root = defaultRepoRoot) {
       continue;
     }
 
-    const realPluginRoot = realpathSync(pluginRoot);
+    const realPluginRoot = realpath(pluginRoot);
     if (!isInsideOrSameDirectory(realRepoRoot, realPluginRoot)) {
       fail(`${entry.name}: source.path must not resolve outside the repository`);
       continue;
@@ -533,7 +536,7 @@ export function validateRepository(root = defaultRepoRoot) {
       continue;
     }
 
-    if (!isInsideDirectory(realPluginRoot, realpathSync(manifestPath))) {
+    if (!isInsideDirectory(realPluginRoot, realpath(manifestPath))) {
       fail(`${entry.name}: .codex-plugin/plugin.json must not resolve outside the plugin directory`);
       continue;
     }

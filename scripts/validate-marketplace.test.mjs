@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync
@@ -722,6 +723,22 @@ test("rejects plugin symlinks that resolve outside the repository", () => {
     } finally {
       rmSync(outsideRoot, { recursive: true, force: true });
     }
+  });
+});
+
+test("follows symlinks before .. in manifest paths", { skip: process.platform === "win32" }, () => {
+  withFixture((root) => {
+    const plugin = join(root, "plugins/demo-plugin");
+    const metadata = join(plugin, ".codex-plugin");
+    const manifest = join(metadata, "plugin.json");
+    renameSync(manifest, join(plugin, "manifest.json"));
+    symlinkSync("../skills", join(metadata, "current"), "dir");
+    symlinkSync("current/../manifest.json", manifest);
+
+    const result = validateRepository(root);
+
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.skillCount, 1);
   });
 });
 
