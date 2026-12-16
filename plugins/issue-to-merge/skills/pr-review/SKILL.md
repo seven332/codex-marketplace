@@ -67,7 +67,7 @@ and verdict.
 Use the completed result, **not another round**. For a repair workflow use only its confirmed
 final result. If posting is not authorized, report locally.
 
-Use the verified viewer or resolve it with `gh api user --hostname "$PR_HOST" --jq '.login'`.
+Use the verified viewer or resolve it with `gh api user --jq '.login'`.
 Find the newest trusted Code Review for this PR and exact head, paging newest first. Require
 the exact marker below as the first non-whitespace line and verify `viewerDidAuthor: true`
 and matching `author.login` via GraphQL unless repository guidance names another exact trusted

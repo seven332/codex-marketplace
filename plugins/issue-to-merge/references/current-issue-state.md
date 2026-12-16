@@ -21,14 +21,14 @@ planning and implementation when handing off immediately. Include relationships,
 and authorship in that read; fetch only missing evidence. Do not carry stale inputs across work.
 
 Bind every issue operation to the request or caller's verified repository
-(`ISSUE_REPO` = `[HOST/]OWNER/REPO`, `ISSUE_HOST` = its hostname). Carry issue URLs across
-steps; use them directly, or pair numbers with `-R "$ISSUE_REPO"`. Scope labels to that
-repository and raw API calls to its host. Never let checkout or fork defaults select a
-different issue. Stop on ambiguous identity or mismatched relationships.
+(`ISSUE_REPO` = `OWNER/REPO`). Carry issue URLs across steps; use them directly, or pair
+numbers with `-R "$ISSUE_REPO"`. Scope labels and API calls to the same repository.
+Never let checkout or fork defaults select a different issue. Stop on ambiguous
+identity or mismatched relationships.
 
 Check the **returned** URL, not just the input or `OPEN` state. Even an `/issues/<number>`
-lookup with `gh issue view` can return a pull request. Require the expected host, repository
-and `/issues/<number>` path; stop on `/pull/` or an unverified identity.
+lookup with `gh issue view` can return a pull request. Require the expected
+`https://github.com/OWNER/REPO/issues/<number>` URL; stop on `/pull/` or an unverified identity.
 
 Immediately before each body, title, comment, label, assignment, relationship or close
 mutation, re-fetch the affected issue and verify its identity and `OPEN` state.
@@ -68,7 +68,7 @@ Plan Phase. Use one sanitized `issue-<number>-<slug>` task identity for all thre
 local artifact directory; retain it across title changes. Resolve existing comments by verified
 issue/phase identity, not the latest comment or a newly generated title slug.
 
-Use the verified viewer or resolve it with `gh api user --hostname "$ISSUE_HOST" --jq '.login'`.
+Use the verified viewer or resolve it with `gh api user --jq '.login'`.
 Trust a phase comment only
 when `viewerDidAuthor` is true and `author.login` matches that identity, or repository guidance
 names another exact trusted agent producer. Query missing provenance and paginate comments
@@ -111,7 +111,7 @@ research, but implementation requires all three completed phases.
 
 Read and follow the [work-file contract](repository-work-files.md); prepare exact comment bodies
 in command files. Create with `gh issue comment <issue-url> --body-file <file>` or update with
-`gh api --hostname "$ISSUE_HOST" --method PATCH repos/<owner>/<repo>/issues/comments/<comment-id> -F body=@<file>`.
+`gh api --method PATCH repos/<owner>/<repo>/issues/comments/<comment-id> -F body=@<file>`.
 Immediately before each write, re-fetch the issue and target comment, require `OPEN`, and compare
 the body, all phase contents/state, relationships, and feedback with the analyzed snapshot. After
 each write verify the exact saved result before continuing. A changed snapshot requires
@@ -197,7 +197,7 @@ Verify all retained outputs and recheck affected gates before deleting duplicate
 
 Only then remove verified superseded agent comments. Check exact issue-specific workflow markers
 and provenance before deleting each with
-`gh api --hostname "$ISSUE_HOST" --method DELETE repos/<owner>/<repo>/issues/comments/<comment-id>`.
+`gh api --method DELETE repos/<owner>/<repo>/issues/comments/<comment-id>`.
 Recognized candidates
 include duplicate `issue-plan:issue-<number>-<slug>:research|options|plan`, standalone
 `issue-state:issue-<number>`,

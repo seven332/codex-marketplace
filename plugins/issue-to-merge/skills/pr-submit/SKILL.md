@@ -77,9 +77,9 @@ never mix unrelated earlier commits or stashed changes into an independent requi
      from one child PR.
    - Preserve an existing title unless an authorized correction is needed. Immediately before
      editing, recheck the base, head and original title; reassess on drift. Use the verified
-     host and PR node ID, changing only the title:
+     PR node ID, changing only the title:
      ```bash
-     gh api graphql --hostname "$PR_HOST" -f id="$PR_ID" -f title="$PR_TITLE" -f query='
+     gh api graphql -f id="$PR_ID" -f title="$PR_TITLE" -f query='
        mutation($id: ID!, $title: String!) {
          updatePullRequest(input: {pullRequestId: $id, title: $title}) {
            pullRequest { id title headRefOid }
@@ -89,7 +89,7 @@ never mix unrelated earlier commits or stashed changes into an independent requi
      Preserve meaning, body and closing scope. Re-read on an uncertain result before retrying.
    - Update an existing body only when authorized and its summary, scope, issue link or
      validation record is materially stale. Use `gh pr edit <pr-url> --body-file "$PR_BODY_FILE"`.
-   - For a new PR, use the verified host to
+   - For a new PR,
      [create the PR](https://docs.github.com/en/rest/pulls/pulls#create-a-pull-request)
      with `POST /repos/<base-owner>/<base-repo>/pulls`: send the target branch as `base`, the
      chosen `title`, and the contents of `PR_BODY_FILE` as `body`. Use the pushed branch as

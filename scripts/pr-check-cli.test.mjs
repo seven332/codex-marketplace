@@ -74,7 +74,7 @@ async function cliFixture(t) {
   await writeFile(join(dir, "config.yml"), `http_unix_socket: ${JSON.stringify(socket)}\n`);
   const env = {
     PATH: process.env.PATH, HOME: dir, GH_CONFIG_DIR: dir, XDG_CACHE_HOME: dir,
-    GH_HOST: "github.com", GH_REPO: "fork/project", GH_TOKEN: "fixture-only", // same PR number as upstream
+    GH_REPO: "fork/project", GH_TOKEN: "fixture-only", // same PR number as upstream
     GH_TELEMETRY: "false", GH_NO_UPDATE_NOTIFIER: "1", GH_PROMPT_DISABLED: "1", GH_PAGER: "cat",
     HTTPS_PROXY: "http://127.0.0.1:1", HTTP_PROXY: "http://127.0.0.1:1"
   };
@@ -203,7 +203,6 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
   const command = md.match(/^```bash\r?\n(gh api graphql [^']+)\s*'([^']+)'\r?\n```/m);
   assert.ok(command, "missing CI command and filter");
   const replacements = new Map([
-    ['"$PR_HOST"', new URL(snapshot.url).hostname],
     ['id="$PR_ID"', `id=${snapshot.id}`],
     ['query=@"$CHECKS_QUERY"', "query=@" + fileURLToPath(new URL("pr-check/checks.graphql", skills))]
   ]);
@@ -372,7 +371,7 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
         autoMergeRequest === covering && !includeStack ? null : autoMergeRequest
     };
     const { stdout } = await exec("gh", [
-      "api", "graphql", "--hostname", new URL(pr.url).hostname, "-f", `id=${id}`, "-f", `query=${query}`
+      "api", "graphql", "-f", `id=${id}`, "-f", `query=${query}`
     ], { env, cwd, timeout: 5000 });
     assert.deepEqual(JSON.parse(stdout).data.node, expected);
   }
@@ -402,7 +401,7 @@ test("the title-only edit targets the upstream PR without editing its body", cli
   const id = "PR_upstream";
   const title = "fix: handle {owner} and \"quoted\" input";
   const inputs = new Map([
-    ['"$PR_HOST"', new URL(prUrl).hostname], ['id="$PR_ID"', `id=${id}`], ['title="$PR_TITLE"', `title=${title}`]
+    ['id="$PR_ID"', `id=${id}`], ['title="$PR_TITLE"', `title=${title}`]
   ]);
   const args = command[1].trim().split(/\s+/).map(arg => inputs.get(arg) ?? arg);
   const result = await exec("gh", [...args, `query=${command[2]}`], { env, cwd, timeout: 5000 }).catch(error => {

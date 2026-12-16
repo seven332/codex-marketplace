@@ -36,11 +36,11 @@ only an authorized repair flow may act on them.
 ## CI
 
 Read all reported contexts once per page, not separate required and all queries. Use
-the verified PR host (`PR_HOST`) and node ID (`PR_ID`). Set `CHECKS_QUERY` to the resolved path of
+the verified PR node ID (`PR_ID`). Set `CHECKS_QUERY` to the resolved path of
 [checks.graphql](checks.graphql) next to this skill. The embedded filter runs in `gh`:
 
 ```bash
-gh api graphql --hostname "$PR_HOST" --include --paginate -f id="$PR_ID" -F query=@"$CHECKS_QUERY" --jq '
+gh api graphql --include --paginate -f id="$PR_ID" -F query=@"$CHECKS_QUERY" --jq '
   def bucket:
     if . == "SUCCESS" then "pass"
     elif . == "SKIPPED" or . == "NEUTRAL" then "skipping"

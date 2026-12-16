@@ -17,8 +17,7 @@ boundaries.
 
 Follow [GitHub reads](../../references/github-reads.md). Pass the verified viewer, resource IDs
 and current observation to the next skill instead of restarting discovery. Before using
-any durable marker, resolve a missing viewer with `gh api user --hostname "$GH_HOST" --jq '.login'`
-using the verified GitHub host.
+any durable marker, resolve a missing viewer with `gh api user --jq '.login'`.
 A trusted workflow marker must be the comment's first non-whitespace
 line and match the expected grammar exactly. By default, its comment must have
 `viewerDidAuthor: true` with an `author.login` equal to that identity. Repository guidance may name
