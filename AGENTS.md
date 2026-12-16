@@ -13,7 +13,6 @@ This repository is a Codex plugin marketplace. Marketplace metadata lives in
 
 - `npm run validate` - validates marketplace entries, plugin manifests, plugin paths, and skill files.
 - `npm test` - runs validator regressions, the isolated GitHub CLI snapshot test, and marketplace validation.
-- `python3 /Users/liangyou/.codex/skills/.system/plugin-creator/scripts/validate_plugin.py plugins/<plugin-name>` - validates an individual plugin against Codex plugin manifest rules.
 
 Run validation before opening or updating a pull request.
 
@@ -29,9 +28,9 @@ English.
 
 Run `npm test` for validator coverage and the documented CI snapshot commands. The CLI test uses
 a local fixture and requires `gh` on Linux/macOS CI. It does not exercise a live merge queue.
-Also run `validate_plugin.py` for every plugin changed when the change should satisfy the stricter
-plugin-creator contract. When editing a skill, read it as rendered Markdown and check for broken
-code fences, stale paths, and project-specific assumptions that should not apply globally.
+
+When editing a skill, read it as rendered Markdown and check for broken code fences, stale paths,
+and project-specific assumptions that should not apply globally.
 
 ## Commit & Pull Request Guidelines
 
