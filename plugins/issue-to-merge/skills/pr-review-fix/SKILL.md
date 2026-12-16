@@ -16,6 +16,8 @@ For status use [pr-check](../pr-check/SKILL.md), for a verdict alone use
   requested items using the repair rules below. Addressing feedback includes the necessary
   fixes, validation, submission, replies and resolution. A reply-only request authorizes
   neither edits nor resolution. Do not infer permission to create follow-ups or rebase.
+  A standalone `pr-merge` handoff authorizes only the identified mechanical lint or format
+  fix, validation, commit and push. Return to its monitor without starting a full loop.
 
 ## Observe the submitted change
 
@@ -39,9 +41,10 @@ Combine findings by cause. Verify suggestions against the submitted code and req
 a pre-existing bug may still need a fix here. Work only within the authorized scope.
 
 - **Needed for this PR:** fix the responsible code, test, fixture, documentation or verification
-  input. Never weaken a valid check. Follow the
+  input. For a title failure, verify the check reads the PR title and use a title-only
+  [pr-submit](../pr-submit/SKILL.md) correction. Never weaken a valid check. Follow the
   [filesystem rules](../../references/repository-work-files.md#filesystem-tools),
-  run required validation, and use [pr-submit](../pr-submit/SKILL.md) once per verified batch.
+  run required validation, and use `pr-submit` once per verified batch.
   Verify the newly submitted diff, each fix and other paths sharing its assumption.
   A focused retest is not a clean round.
 - **Independent work:** report it locally unless tracking is authorized. If authorized,

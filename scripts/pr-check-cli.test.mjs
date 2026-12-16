@@ -22,7 +22,7 @@ const cliOptions = {
 const schema = buildSchema(`
   type Query { node(id: ID!): PullRequest }
   type PullRequest {
-    id: ID!, url: String, state: String, baseRefName: String, baseRefOid: String
+    id: ID!, url: String, state: String, title: String!, baseRefName: String, baseRefOid: String
     headRefName: String, headRefOid: String, headRepository: Repository
     isMergeQueueEnabled: Boolean, mergeQueueEntry: Entry
     autoMergeRequest(includeStack: Boolean): Request
@@ -334,20 +334,23 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
   });
   throttlePageTwo = false;
 
-  // Queue membership and a covering request can change independently on the same head.
+  // Titles, queue membership and a covering request can change independently on the same head.
   const lifecycle = await readFile(new URL("../references/pr-lifecycle.md", skills), "utf8");
   const query = lifecycle.match(/^```graphql\r?\n([\s\S]*?)^```/m)?.[1];
   assert.ok(query, "missing lifecycle query");
   const request = { enabledAt: "2025-01-01T00:00:00Z", pullRequest: { id: snapshot.id } };
+  const original = { ...snapshot, title: "fix: update Widget" };
+  const corrected = { ...original, title: "fix: update widget" };
   const stack = {
-    ...snapshot, id: "PR_stack", url: "https://github.com/upstream/project/pull/8",
+    ...original, id: "PR_stack", url: "https://github.com/upstream/project/pull/8",
     headRepository: { nameWithOwner: "upstream/project" }
   };
   const covering = { ...request, pullRequest: { id: "PR_above" } };
   const entry = { id: "Q7" };
-  for (const [isMergeQueueEnabled, mergeQueueEntry, autoMergeRequest, pr = snapshot] of [
+  for (const [isMergeQueueEnabled, mergeQueueEntry, autoMergeRequest, pr = original] of [
     [false, null, request], [true, null, null], [true, null, request],
     [true, entry, request], [true, entry, null], [true, null, null],
+    [true, null, null, corrected], [true, { id: "Q8" }, null, corrected],
     [true, null, covering, stack], [true, entry, covering, stack]
   ]) {
     const { id, headRepository, ...identity } = pr;

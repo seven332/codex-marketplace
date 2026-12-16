@@ -30,8 +30,8 @@ For a full check:
 - Report CI independently as below. A narrower status request may skip unrelated evidence;
   never present a partial result as clearance.
 
-Never edit, push, retry jobs, open issues or merge. Repairs, including lint and formatting,
-belong to [pr-review-fix](../pr-review-fix/SKILL.md) only when requested.
+Never edit, push, retry jobs, open issues or merge. Return findings to the caller;
+only an authorized repair flow may act on them.
 
 ## CI
 
