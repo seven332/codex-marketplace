@@ -8,11 +8,11 @@ description: Report GitHub PR status, CI failures, human and bot feedback, appro
 ## One Snapshot
 
 Return one read-only snapshot by default. Follow [GitHub reads](../../references/github-reads.md).
-Resolve the PR once. Read both repositories, refs and **tip SHAs** before and after collecting
-evidence, even for CI alone. Use the lifecycle reads for both checks when available:
+Resolve the PR once. Read the title, both repositories, refs and **tip SHAs** before and
+after collecting evidence, even for CI alone. Reuse lifecycle reads when available:
 
 ```bash
-gh pr view <pr-url> --json id,url,baseRefName,baseRefOid,headRepository,headRefName,headRefOid
+gh pr view <pr-url> --json id,url,title,baseRefName,baseRefOid,headRepository,headRefName,headRefOid
 ```
 
 Discard mixed snapshots and report drift. A new tip on the same base branch can change
@@ -30,8 +30,8 @@ For a full check:
 - Report CI independently as below. A narrower status request may skip unrelated evidence;
   never present a partial result as clearance.
 
-Never edit, push, retry jobs, open issues or merge. Repairs, including lint and formatting,
-belong to [pr-review-fix](../pr-review-fix/SKILL.md) only when requested.
+Never edit, push, retry jobs, open issues or merge. Return findings to the caller;
+only an authorized repair flow may act on them.
 
 ## CI
 
@@ -78,6 +78,11 @@ Reconcile these results with the PR's effective base-branch protection and activ
 commit GitHub evaluates, and the required source when specified. Keep optional checks and
 merge-group-only checks separate from admission requirements. A read error or unknown
 requirement is not green.
+
+For a title-sensitive PR check, verify the actual input from the event or logs. An old
+title's result neither clears the new title nor justifies another edit, even at the same SHA.
+Use workflow triggers to distinguish an expected replacement (pending) from a missing
+trigger (blocked) for a required check. Report unknown if the evidence is inconclusive.
 
 | Evidence for checks in scope | Result |
 | --- | --- |

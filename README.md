@@ -138,5 +138,7 @@ mention the exact skill as `$skill-name` or `$plugin-name:skill-name`.
   independent issues. It requires two consecutive clean rounds and publishes only the final verdict.
   `pr-workflow` uses this same loop after submission. Only an authorized `pr-merge` monitors
   through verified delivery.
-  A routine default-branch conflict can be rebased and reviewed again; a material change needs
-  human direction.
+  Submission checks repository title rules. On a writable PR, standalone merge can correct
+  a verified title format or mechanical lint/formatting failure without another prompt,
+  recheck the gates and resume monitoring. A routine default-branch conflict can be rebased
+  and reviewed again; a material change needs human direction.

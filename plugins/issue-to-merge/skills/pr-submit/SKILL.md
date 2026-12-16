@@ -35,12 +35,17 @@ never mix unrelated earlier commits or stashed changes into an independent requi
      `<type>/<short-description>` before committing.
    - If the branch has an open PR, update it only on the writable path of the
      [PR lifecycle](../../references/pr-lifecycle.md), including when auto-merge alone is active.
-     Recheck before and after pushing the head or editing the body. Stop on queue entry,
-     closure or unverified state, even between the push and the body edit.
+     Recheck before and after each push or metadata edit. Stop on queue entry, closure or
+     unverified state, even between writes.
    - If the branch belongs to a closed or merged PR, stop and ask whether to reopen it or create a
      new branch. Do not silently reuse completed PR state.
-   - For a metadata-only update, verify required validation against the current PR head,
-     then go to step 7 without committing or pushing local work.
+   - Check the proposed or existing title against the target repository's guidance and
+     applicable checks, including any title-derived merge headline. Use a concise Conventional
+     Commit title for a new PR without a convention. Fix verified format errors within
+     the caller's scope; otherwise report them. Do not assume a casing rule.
+   - For a metadata-only update, run required preflight checks against the current head and
+     proposed metadata, then go to step 7 without committing or pushing. Validate a title
+     correction against the failing rule; do not wait for the old title to pass CI.
 4. Confirm that the validation required by repository guidance passed for the exact current
    working tree. Reuse fresh results from `issue-implement`, `pr-review-fix`, or another immediately
    preceding step; run commands that are missing or stale. If no command is documented, inspect
@@ -70,11 +75,22 @@ never mix unrelated earlier commits or stashed changes into an independent requi
      branches where closing semantics do not apply. When the implementation issue has a delivery
      parent, link the parent as context without a closing keyword. Never close an umbrella parent
      from one child PR.
-   - For an existing open PR, verify that its base is the intended target branch. Update the body
-     only when its summary, scope, issue link, or validation record is materially stale. Submit an
-     updated body with `gh pr edit <pr-url> --body-file "$PR_BODY_FILE"`.
-   - For a new PR, use the repository's title convention or a concise Conventional Commit title.
-     On the verified host, [create the PR](https://docs.github.com/en/rest/pulls/pulls#create-a-pull-request)
+   - Preserve an existing title unless an authorized correction is needed. Immediately before
+     editing, recheck the base, head and original title; reassess on drift. Use the verified
+     host and PR node ID, changing only the title:
+     ```bash
+     gh api graphql --hostname "$PR_HOST" -f id="$PR_ID" -f title="$PR_TITLE" -f query='
+       mutation($id: ID!, $title: String!) {
+         updatePullRequest(input: {pullRequestId: $id, title: $title}) {
+           pullRequest { id title headRefOid }
+         }
+       }'
+     ```
+     Preserve meaning, body and closing scope. Re-read on an uncertain result before retrying.
+   - Update an existing body only when authorized and its summary, scope, issue link or
+     validation record is materially stale. Use `gh pr edit <pr-url> --body-file "$PR_BODY_FILE"`.
+   - For a new PR, use the verified host to
+     [create the PR](https://docs.github.com/en/rest/pulls/pulls#create-a-pull-request)
      with `POST /repos/<base-owner>/<base-repo>/pulls`: send the target branch as `base`, the
      chosen `title`, and the contents of `PR_BODY_FILE` as `body`. Use the pushed branch as
      `head` for the same repository. For a fork, send `head=owner:branch` and its repository
@@ -82,10 +98,10 @@ never mix unrelated earlier commits or stashed changes into an independent requi
    If a create response is lost, repeat the lookup in step 3 before retrying.
    If `PR_BODY_FILE` was created, remove it after a successful create or update, or when a failed
    attempt is no longer being retried.
-8. At the returned URL, verify the base and head repositories and branches, and that the head
+8. At the returned URL, verify the title, base and head repositories and branches, and that the head
    SHA matches the submitted commit (the original PR head for a metadata-only update):
    ```bash
-   gh pr view <pr-url> --json number,url,baseRefName,headRepositoryOwner,headRepository,headRefName,headRefOid,closingIssuesReferences
+   gh pr view <pr-url> --json number,url,title,baseRefName,headRepositoryOwner,headRepository,headRefName,headRefOid,closingIssuesReferences
    ```
    Return the PR number, URL, current `headRefOid`, linked implementation issue, and delivery parent
    when present. State whether the operation created a PR, updated one with a new commit, or only

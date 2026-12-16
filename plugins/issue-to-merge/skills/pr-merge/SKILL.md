@@ -1,13 +1,14 @@
 ---
 name: pr-merge
-description: Merge an explicitly approved pull request and monitor until GitHub confirms delivery. Recover routine default-branch conflicts without bypassing review, CI, or branch protection.
+description: Merge an explicitly approved pull request and monitor until GitHub confirms delivery. Recover routine conflicts and mechanical title, lint or formatting failures without bypassing review, CI or branch protection.
 ---
 
 # PR Merge
 
 Require explicit approval for this PR or iteration of a merge-authorized loop. Readiness is not
 approval. Bind the attempt to the PR, authorized base, intended closing issue IDs, and reviewed
-head. A routine, intent-preserving rebase retains merge approval, not evidence for the old head.
+head. Routine repairs below and intent-preserving rebases retain merge approval, not stale
+evidence. Respect narrower user and repository instructions.
 
 ## Observe And Decide
 
@@ -20,11 +21,13 @@ Give progress updates; an unchanged interval is not a blocker.
 - **Merged or closed:** go directly to [Delivery](#delivery). Never submit again.
 - **Queued, with or without auto-merge:** monitor read-only even on drift or failure. Take a full
   [pr-check snapshot](../pr-check/SKILL.md) and inspect existing review evidence.
-  Report unmet gates or scope drift alongside the scheduling state; do not publish a review,
-  repair, or run a checks-only watch. Keep waiting while queued. Diagnose removal before acting.
+  Inspect failures on the actual merge group, not just the PR head. Report unmet gates or
+  scope drift alongside the scheduling state. Never publish a review, repair or run a
+  checks-only watch. Keep monitoring; do not pause for routine repair approval.
 - **Open and not queued:** evaluate the gates below together, even with auto-merge active.
   Surface known blockers before waiting for pending CI. If only CI or a transient mergeability
-  calculation is pending, wait here. Refresh the whole PR before deciding. Never disarm auto-merge to repair.
+  calculation is pending, wait here. Return blockers requiring human action, such as a new
+  approval. Never disarm auto-merge. Refresh the whole PR before deciding.
 
 ## Open And Not Queued
 
@@ -45,7 +48,8 @@ repair, recovery, waiting, or submission. Return the reason and head when the ca
    [review loop's CI scope](../pr-review-fix/SKILL.md#wait-or-hand-off) through admission,
    including pending optional PR checks. Standalone merge waits only for required pre-merge
    checks. In either case, a confirmed PR defect blocks admission even if an optional check
-   exposed it. Return findings to the workflow; standalone merge reports them without fixing.
+   exposed it. In `pr-workflow`, return findings to the review loop. For standalone merge,
+   apply only the [routine repairs](#routine-repairs) below; report other defects and stop.
    Drafts, requested changes, missing required approvals and unverified gates do not pass.
 3. In `pr-workflow`, match both [pr-review-fix](../pr-review-fix/SKILL.md) rounds and the final
    `lgtm` result to this PR, target, head and submitted diff. Return missing or stale evidence
@@ -70,6 +74,23 @@ repair, recovery, waiting, or submission. Return the reason and head when the ca
 
    Do not implicitly enable auto-merge or bypass protections. A rejection or lost response goes
    back to observation, not straight to another write. Do not retry an unchanged rejection.
+
+## Routine Repairs
+
+On a writable PR, use the failing check, its actual input and repository rules to verify the
+cause belongs to this PR, not another queue member. Standalone merge authorizes only these
+deterministic corrections without another prompt:
+
+- **Title format:** use [pr-submit](../pr-submit/SKILL.md) for a title-only correction
+  such as required casing. For a merge-message failure, verify the checked text comes from
+  the PR title and will be regenerated from it, not from a fixed headline or commit.
+- **Lint or formatting:** delegate only the behavior-preserving fix in this PR's changes to
+  targeted [pr-review-fix](../pr-review-fix/SKILL.md), including validation, commit and push.
+
+Stop on ambiguity or a material change. Never weaken checks or rewrite commits to fix a title.
+Verify the corrected input against the failing rule, then resume this monitor from observation.
+Recheck scope, the effective message and gates even on the same SHA; on a new head verify the
+submitted diff and require fresh CI and applicable review. Never repeat an ineffective fix.
 
 ## Delivery
 

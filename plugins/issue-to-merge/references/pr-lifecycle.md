@@ -9,7 +9,7 @@ On that host, query the PR node with `gh api graphql` (get a missing ID via
 query($id: ID!) {
   node(id: $id) {
     ... on PullRequest {
-      url state baseRefName baseRefOid headRefName headRefOid headRepository { nameWithOwner }
+      url state title baseRefName baseRefOid headRefName headRefOid headRepository { nameWithOwner }
       isMergeQueueEnabled
       mergeQueueEntry { id }
       autoMergeRequest(includeStack: true) { enabledAt pullRequest { id } }
@@ -38,11 +38,12 @@ A covering stack request can belong to a different PR. Track its `pullRequest.id
 `enabledAt`; it still prevents a second submission but grants no authority over other PRs.
 
 Observe again on resume, after waits or writes, and immediately before each write. Re-evaluate
-on drift. Verify the published head; a new head invalidates CI and review. A changed target or
-materially changed intent needs new direction.
+on drift, including title changes at the same SHA. Verify the published head; a new head
+invalidates CI and review. A changed target or materially changed intent needs new direction.
 
 If a request or entry disappears while open, report it; never silently restore it. For a prior
-attempt, inspect the timeline, removal reason and merge-group result before continuing. Stop
-writes on unknown history. Manual cancellation, unexplained removal or unresolved group failure
-blocks a merge retry. Retry only for a verified recoverable cause.
+attempt, inspect the timeline, removal reason and merge-group result before recovery. Stop
+on manual cancellation or unknown history. Retry only after verifying the cause is resolved
+and all admission gates pass. For a group-only check, verify the corrected input before
+re-entry and monitor the new group result afterward.
 Do not infer completion from an event, a command's exit, an empty queue entry, or green head CI.

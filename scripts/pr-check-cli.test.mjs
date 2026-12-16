@@ -21,8 +21,11 @@ const cliOptions = {
 // small schema. The CLI's internal PR lookup is still a transport fixture.
 const schema = buildSchema(`
   type Query { node(id: ID!): PullRequest }
+  type Mutation { updatePullRequest(input: UpdatePullRequestInput!): UpdatePullRequestPayload }
+  input UpdatePullRequestInput { pullRequestId: ID!, title: String, body: String }
+  type UpdatePullRequestPayload { pullRequest: PullRequest }
   type PullRequest {
-    id: ID!, url: String, state: String, baseRefName: String, baseRefOid: String
+    id: ID!, url: String, state: String, title: String!, baseRefName: String, baseRefOid: String
     headRefName: String, headRefOid: String, headRepository: Repository
     isMergeQueueEnabled: Boolean, mergeQueueEntry: Entry
     autoMergeRequest(includeStack: Boolean): Request
@@ -119,7 +122,11 @@ test("local review covers the submitted objects from a subdirectory", async (t) 
 test("documented snapshots isolate the selected PR's checks and lifecycle", cliOptions, async (t) => {
   const { server, env, cwd } = await cliFixture(t);
   const headRefOid = "1234567890abcdef1234567890abcdef12345678";
-  let baseRefOid = "a".repeat(40);
+  const originalTitle = "fix: update Widget";
+  const correctedTitle = "fix: update widget";
+  const base = "a".repeat(40);
+  let baseRefOid;
+  let title;
   let node;
   let requests = 0;
   let throttlePageTwo = false;
@@ -146,7 +153,7 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
       const exists = ["upstream", "fork"].includes(owner) && repo === "project" && number === 7;
       const pullRequest = {
         id: `PR_${owner}`, number, url: `https://github.com/${owner}/project/pull/7`,
-        baseRefName: "main", baseRefOid, headRefName: "feature", headRefOid,
+        title, baseRefName: "main", baseRefOid, headRefName: "feature", headRefOid,
         headRepository: { nameWithOwner: "fork/project" }
       };
       data = { repository: { pullRequest: exists ? pullRequest : null } };
@@ -168,13 +175,14 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
     .filter(([bin, group]) => bin === "gh" && group === "pr");
   assert.ok(!examples.some(([, , op]) => op === "checks"), "do not fetch CI a second time");
 
-  // A base advance can invalidate the CI snapshot even when the PR head is unchanged.
+  // The base and title can change independently on the same PR head.
   const views = examples.filter(([, , op]) => op === "view");
   assert.equal(views.length, 1);
   const [bin, ...args] = views[0];
   let snapshot;
-  for (const tip of [baseRefOid, "b".repeat(40)]) {
-    baseRefOid = tip;
+  for ([baseRefOid, title] of [
+    [base, originalTitle], [base, correctedTitle], ["b".repeat(40), correctedTitle]
+  ]) {
     const { stdout } = await exec(bin, args, { env, cwd, timeout: 5000 }).catch(error => {
       if (error.code !== "ENOENT" || process.env.CI) throw error;
       return {};
@@ -183,8 +191,9 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
     snapshot = JSON.parse(stdout);
     assert.equal(snapshot.id, "PR_upstream");
     assert.equal(snapshot.url, prUrl);
+    assert.equal(snapshot.title, title);
     assert.equal(snapshot.baseRefName, "main");
-    assert.equal(snapshot.baseRefOid, tip);
+    assert.equal(snapshot.baseRefOid, baseRefOid);
     assert.equal(snapshot.headRepository.nameWithOwner, "fork/project");
     assert.equal(snapshot.headRefName, "feature");
     assert.equal(snapshot.headRefOid, headRefOid);
@@ -334,20 +343,23 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
   });
   throttlePageTwo = false;
 
-  // Queue membership and a covering request can change independently on the same head.
+  // Titles, queue membership and a covering request can change independently on the same head.
   const lifecycle = await readFile(new URL("../references/pr-lifecycle.md", skills), "utf8");
   const query = lifecycle.match(/^```graphql\r?\n([\s\S]*?)^```/m)?.[1];
   assert.ok(query, "missing lifecycle query");
   const request = { enabledAt: "2025-01-01T00:00:00Z", pullRequest: { id: snapshot.id } };
+  const original = { ...snapshot, title: originalTitle };
+  const corrected = { ...snapshot, title: correctedTitle };
   const stack = {
-    ...snapshot, id: "PR_stack", url: "https://github.com/upstream/project/pull/8",
+    ...original, id: "PR_stack", url: "https://github.com/upstream/project/pull/8",
     headRepository: { nameWithOwner: "upstream/project" }
   };
   const covering = { ...request, pullRequest: { id: "PR_above" } };
   const entry = { id: "Q7" };
-  for (const [isMergeQueueEnabled, mergeQueueEntry, autoMergeRequest, pr = snapshot] of [
+  for (const [isMergeQueueEnabled, mergeQueueEntry, autoMergeRequest, pr = original] of [
     [false, null, request], [true, null, null], [true, null, request],
     [true, entry, request], [true, entry, null], [true, null, null],
+    [true, null, null, corrected], [true, { id: "Q8" }, null, corrected],
     [true, null, covering, stack], [true, entry, covering, stack]
   ]) {
     const { id, headRepository, ...identity } = pr;
@@ -364,6 +376,41 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
     ], { env, cwd, timeout: 5000 });
     assert.deepEqual(JSON.parse(stdout).data.node, expected);
   }
+});
+
+test("the title-only edit targets the upstream PR without editing its body", cliOptions, async (t) => {
+  const { server, env, cwd } = await cliFixture(t);
+  const edits = [];
+  const headRefOid = "a".repeat(40);
+  const rootValue = {
+    updatePullRequest({ input }) {
+      edits.push({ ...input });
+      return { pullRequest: { id: input.pullRequestId, title: input.title, headRefOid } };
+    }
+  };
+  server.on("request", async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const { query, variables } = JSON.parse(Buffer.concat(chunks).toString());
+    const result = await graphql({ schema, source: query, variableValues: variables, rootValue });
+    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
+  });
+
+  const md = await readFile(new URL("pr-submit/SKILL.md", skills), "utf8");
+  const command = md.match(/^\s*gh (api graphql [^']+)query='([^']+)'/m);
+  assert.ok(command, "missing title edit example");
+  const id = "PR_upstream";
+  const title = "fix: handle {owner} and \"quoted\" input";
+  const inputs = new Map([
+    ['"$PR_HOST"', new URL(prUrl).hostname], ['id="$PR_ID"', `id=${id}`], ['title="$PR_TITLE"', `title=${title}`]
+  ]);
+  const args = command[1].trim().split(/\s+/).map(arg => inputs.get(arg) ?? arg);
+  const result = await exec("gh", [...args, `query=${command[2]}`], { env, cwd, timeout: 5000 }).catch(error => {
+    if (error.code !== "ENOENT" || process.env.CI) throw error;
+  });
+  if (!result) return t.skip("GitHub CLI is not installed");
+  assert.deepEqual(edits, [{ pullRequestId: id, title }]);
+  assert.deepEqual(JSON.parse(result.stdout).data.updatePullRequest.pullRequest, { id, title, headRefOid });
 });
 
 test("issue examples target upstream and expose PRs returned by issue lookups", cliOptions, async (t) => {
