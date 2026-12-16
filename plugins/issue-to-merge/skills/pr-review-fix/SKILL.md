@@ -37,8 +37,13 @@ verify the branch and push destination before editing. Otherwise inspect remotel
 
 ## Repair rules
 
-Combine findings by cause. Verify suggestions against the submitted code and requirements;
-a pre-existing bug may still need a fix here. Work only within the authorized scope.
+Verify suggestions against the submitted code and requirements. Look for a credible
+failure, violated contract or concrete maintenance cost, including pre-existing problems.
+Speculation alone is not a finding: do not patch it, file an issue or restart review for it.
+
+Group findings by cause. Prefer removing obsolete logic or fixing the source over adding
+guards. If fixes keep adding branches to the same path, reconsider the design before
+patching again. Stay within the authorized scope.
 
 - **Needed for this PR:** fix the responsible code, test, fixture, documentation or verification
   input. For a title failure, verify the check reads the PR title and use a title-only
@@ -55,7 +60,8 @@ a pre-existing bug may still need a fix here. Work only within the authorized sc
   or reviewability.
 - **Feedback:** when asked to address feedback or running the full loop,
   [reply and resolve](../../references/pr-feedback.md#reply-and-resolve) within scope after
-  verifying the fix or answer. Reinspect after reply-only work; do not create an empty commit.
+  verifying the fix or answer. If no change is needed, explain why with evidence.
+  Reinspect after reply-only work; do not create an empty commit.
 - **Blocked:** stop and explain unverified fixes, environmental failures, permission gaps or
   decisions needing a human. A follow-up cannot waive a required failure. Do not repeat an
   unsuccessful action without new evidence.

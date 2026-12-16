@@ -36,11 +36,12 @@ the active workspace under `<codex-work>/research/`; never use an operating-syst
 4. Create `plan.md` in the resolved artifact directory.
 5. Write a concrete plan with:
    - Goal and chosen approach
-   - Ordered implementation tasks
+   - Ordered tasks, including what the chosen design replaces or makes unnecessary
    - Files or modules likely to change
    - Data, API, migration, compatibility, or rollout notes when relevant
    - Test strategy and validation commands from repository docs
-   - Risks, blockers, and open questions
+   - Material risks, blockers and open questions. Distinguish required recovery from cases
+     where a clear error is sufficient. A possible risk is not itself a task.
    - Definition of done
 6. Keep each task actionable, but avoid writing code or pseudo-code unless the user specifically
    requested technical sketching.

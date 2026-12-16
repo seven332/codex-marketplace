@@ -34,16 +34,17 @@ the active workspace under `<codex-work>/research/`; never use an operating-syst
 2. Read `research.md` from the resolved artifact directory and relevant repository guidance it
    references.
 3. Create `innovate.md` in the resolved artifact directory.
-4. Generate at least two credible approaches when possible. For each approach, document:
+4. Explore at least two credible approaches when possible. Consider whether removing a
+   special case or reusing an existing mechanism solves the problem.
+   For each approach, document:
    - Core idea
    - Advantages
    - Risks and trade-offs
    - Fit with existing architecture and project conventions
    - Validation implications
-5. Compare approaches explicitly:
-   - Where they differ
-   - What assumptions they depend on
-   - What constraints from research matter most
+5. Compare assumptions and trade-offs against the research. Which design meets the
+   requirements with the least complexity to maintain? What justifies any extra states,
+   branches or dependencies?
 6. Record open questions that should be answered before planning.
 
 ## Output

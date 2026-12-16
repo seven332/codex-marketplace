@@ -27,9 +27,12 @@ for audit/review requests and `cleanup` only when the user asks to modify code.
 - Treat local project conventions as the source of truth when they are explicit.
 - Do not assume framework, language, test runner, package manager, or service layout before
   inspecting the repository.
-- Prefer concrete findings over broad style commentary.
+- Start with the design: could removing or reusing something meet the same requirements
+  more simply? Judge the resulting code, not the size of the diff.
+- Treat checklists as prompts, not findings. Identify a credible failure path, a broken
+  contract or a concrete maintenance cost. A hypothetical future caller is not enough.
 - For reviews, lead with bugs, regressions, security issues, and missing tests.
-- For cleanup, make small behavior-preserving changes and verify them with the narrowest reliable
+- For cleanup, keep changes focused and behavior-preserving. Verify with the narrowest reliable
   command set available in the project.
 
 ## Project Documentation Discovery
@@ -116,7 +119,7 @@ conflict when it matters to the review.
 
 ### API, Data, And Security
 
-- Public API contract changes without compatibility handling, migration notes, or tests.
+- Public API changes that break supported callers or omit required migration guidance or tests.
 - Authorization, tenancy, ownership, or permission checks that are missing on new read/write paths.
 - Sensitive data in logs, errors, telemetry, snapshots, test fixtures, or generated artifacts.
 - Non-idempotent writes, partial failure paths, migration drift, or cleanup gaps.
@@ -156,12 +159,11 @@ conflict when it matters to the review.
    - Trace callers and public entry points.
    - Check data validation, error propagation, concurrency, IO, authorization, and state changes.
    - Inspect tests for meaningful coverage of behavior and failure modes.
-   - Before keeping or recommending a defensive branch, check what can actually fail given
-     the callers and their contracts. Flag redundant guards and speculative fallbacks.
-   - Weigh the likelihood and impact of a rare case against the complexity it adds to the
-     common path. If stopping is safe and recovery is not required, prefer a clear error
-     or let the original error propagate instead of adding retries or fallbacks. Preserve
-     necessary boundary checks, cleanup and rollback.
+   - Flag duplicate checks only when the upstream guarantee still holds at the point of
+     use. Challenge speculative fallbacks and those that hide failures.
+   - Weigh likelihood and impact. A rare data loss risk still matters. When stopping is
+     safe and recovery is optional, prefer a clear error over a retry or fallback.
+     Preserve necessary boundary checks, cleanup and rollback.
 6. Track issue counts by rubric category so summaries show the shape of the risk, not just a list
    of findings.
 7. Report findings in severity order:
