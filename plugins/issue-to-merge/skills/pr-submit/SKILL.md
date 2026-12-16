@@ -43,8 +43,9 @@ never mix unrelated earlier commits or stashed changes into an independent requi
      applicable checks, including any title-derived merge headline. Use a concise Conventional
      Commit title for a new PR without a convention. Fix verified format errors within
      the caller's scope; otherwise report them. Do not assume a casing rule.
-   - For a metadata-only update, verify required validation for the current PR head and
-     proposed metadata, then go to step 7 without committing or pushing local work.
+   - For a metadata-only update, run required preflight checks against the current head and
+     proposed metadata, then go to step 7 without committing or pushing. Validate a title
+     correction against the failing rule; do not wait for the old title to pass CI.
 4. Confirm that the validation required by repository guidance passed for the exact current
    working tree. Reuse fresh results from `issue-implement`, `pr-review-fix`, or another immediately
    preceding step; run commands that are missing or stale. If no command is documented, inspect
@@ -74,10 +75,18 @@ never mix unrelated earlier commits or stashed changes into an independent requi
      branches where closing semantics do not apply. When the implementation issue has a delivery
      parent, link the parent as context without a closing keyword. Never close an umbrella parent
      from one child PR.
-   - For an existing open PR, verify the base and head. Preserve the title unless an authorized
-     correction is needed. Immediately before editing, recheck the original title and head;
-     reassess on drift. Use `gh pr edit <pr-url> --title "$PR_TITLE"` with the verified title.
-     A title-only correction must preserve meaning, body and closing scope.
+   - Preserve an existing title unless an authorized correction is needed. Immediately before
+     editing, recheck the base, head and original title; reassess on drift. Use the verified
+     host and PR node ID, changing only the title:
+     ```bash
+     gh api graphql --hostname "$PR_HOST" -f id="$PR_ID" -f title="$PR_TITLE" -f query='
+       mutation($id: ID!, $title: String!) {
+         updatePullRequest(input: {pullRequestId: $id, title: $title}) {
+           pullRequest { id title headRefOid }
+         }
+       }'
+     ```
+     Preserve meaning, body and closing scope. Re-read on an uncertain result before retrying.
    - Update an existing body only when authorized and its summary, scope, issue link or
      validation record is materially stale. Use `gh pr edit <pr-url> --body-file "$PR_BODY_FILE"`.
    - For a new PR, use the verified host to

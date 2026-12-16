@@ -79,6 +79,11 @@ commit GitHub evaluates, and the required source when specified. Keep optional c
 merge-group-only checks separate from admission requirements. A read error or unknown
 requirement is not green.
 
+For a title-sensitive PR check, verify the actual input from the event or logs. An old
+title's result neither clears the new title nor justifies another edit, even at the same SHA.
+Use workflow triggers to distinguish an expected replacement (pending) from a missing
+trigger (blocked) for a required check. Report unknown if the evidence is inconclusive.
+
 | Evidence for checks in scope | Result |
 | --- | --- |
 | A failure, cancellation, or known blocker such as a missing trigger | Report it now, even when other checks are pending. Inspect relevant failure logs; quote only the useful excerpt. |

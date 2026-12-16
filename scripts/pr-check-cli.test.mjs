@@ -21,6 +21,9 @@ const cliOptions = {
 // small schema. The CLI's internal PR lookup is still a transport fixture.
 const schema = buildSchema(`
   type Query { node(id: ID!): PullRequest }
+  type Mutation { updatePullRequest(input: UpdatePullRequestInput!): UpdatePullRequestPayload }
+  input UpdatePullRequestInput { pullRequestId: ID!, title: String, body: String }
+  type UpdatePullRequestPayload { pullRequest: PullRequest }
   type PullRequest {
     id: ID!, url: String, state: String, title: String!, baseRefName: String, baseRefOid: String
     headRefName: String, headRefOid: String, headRepository: Repository
@@ -367,6 +370,41 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
     ], { env, cwd, timeout: 5000 });
     assert.deepEqual(JSON.parse(stdout).data.node, expected);
   }
+});
+
+test("the title-only edit targets the upstream PR without editing its body", cliOptions, async (t) => {
+  const { server, env, cwd } = await cliFixture(t);
+  const edits = [];
+  const headRefOid = "a".repeat(40);
+  const rootValue = {
+    updatePullRequest({ input }) {
+      edits.push({ ...input });
+      return { pullRequest: { id: input.pullRequestId, title: input.title, headRefOid } };
+    }
+  };
+  server.on("request", async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const { query, variables } = JSON.parse(Buffer.concat(chunks).toString());
+    const result = await graphql({ schema, source: query, variableValues: variables, rootValue });
+    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
+  });
+
+  const md = await readFile(new URL("pr-submit/SKILL.md", skills), "utf8");
+  const command = md.match(/^\s*gh (api graphql [^']+)query='([^']+)'/m);
+  assert.ok(command, "missing title edit example");
+  const id = "PR_upstream";
+  const title = "fix: handle {owner} and \"quoted\" input";
+  const inputs = new Map([
+    ['"$PR_HOST"', new URL(prUrl).hostname], ['id="$PR_ID"', `id=${id}`], ['title="$PR_TITLE"', `title=${title}`]
+  ]);
+  const args = command[1].trim().split(/\s+/).map(arg => inputs.get(arg) ?? arg);
+  const result = await exec("gh", [...args, `query=${command[2]}`], { env, cwd, timeout: 5000 }).catch(error => {
+    if (error.code !== "ENOENT" || process.env.CI) throw error;
+  });
+  if (!result) return t.skip("GitHub CLI is not installed");
+  assert.deepEqual(edits, [{ pullRequestId: id, title }]);
+  assert.deepEqual(JSON.parse(result.stdout).data.updatePullRequest.pullRequest, { id, title, headRefOid });
 });
 
 test("issue examples target upstream and expose PRs returned by issue lookups", cliOptions, async (t) => {
