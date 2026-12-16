@@ -26,12 +26,12 @@ request, investigation, or task.
 3. Draft an issue title using a Conventional Commit-style prefix when appropriate:
    - `feat:`, `bug:`, `docs:`, `refactor:`, `test:`, `chore:`, `perf:`
    - Use lowercase description and no trailing period.
-4. Resolve `ISSUE_REPO` (`[HOST/]OWNER/REPO`) and its `ISSUE_HOST` from the request or caller.
+4. Resolve `ISSUE_REPO` (`OWNER/REPO`) from the request or caller.
    Use the PR's base repository for follow-ups, not the checkout's fork. Scope label and
-   duplicate searches to the same repository. Use the caller's verified viewer for this
-   host and session or resolve it below. Stop if the destination or user is unclear.
+   duplicate searches to the same repository. Reuse the session's verified viewer
+   or resolve it below. Stop if the destination or user is unclear.
    ```bash
-   CURRENT_USER=$(gh api user --hostname "$ISSUE_HOST" --jq '.login')
+   CURRENT_USER=$(gh api user --jq '.login')
    ```
    Assign every newly created issue to this user. Do not treat authorship as a substitute for
    assignment.
