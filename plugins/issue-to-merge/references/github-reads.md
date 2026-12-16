@@ -3,7 +3,7 @@
 Share one observation across skills making the same decision. Command examples show
 how to get missing evidence, not extra calls to repeat at each handoff.
 
-- Use GitHub.com throughout. Resolve the viewer once per authentication context. Reuse verified
+- Resolve the viewer once per authentication context. Reuse verified
   repository and issue/PR IDs, never bare numbers. Start over on account or scope changes.
 - Fetch related fields together, including comment provenance when needed. Page only
   incomplete connections, each with its own cursor. Missing fields, partial errors and
