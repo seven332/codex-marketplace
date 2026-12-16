@@ -122,7 +122,11 @@ test("local review covers the submitted objects from a subdirectory", async (t) 
 test("documented snapshots isolate the selected PR's checks and lifecycle", cliOptions, async (t) => {
   const { server, env, cwd } = await cliFixture(t);
   const headRefOid = "1234567890abcdef1234567890abcdef12345678";
-  let baseRefOid = "a".repeat(40);
+  const originalTitle = "fix: update Widget";
+  const correctedTitle = "fix: update widget";
+  const base = "a".repeat(40);
+  let baseRefOid;
+  let title;
   let node;
   let requests = 0;
   let throttlePageTwo = false;
@@ -149,7 +153,7 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
       const exists = ["upstream", "fork"].includes(owner) && repo === "project" && number === 7;
       const pullRequest = {
         id: `PR_${owner}`, number, url: `https://github.com/${owner}/project/pull/7`,
-        baseRefName: "main", baseRefOid, headRefName: "feature", headRefOid,
+        title, baseRefName: "main", baseRefOid, headRefName: "feature", headRefOid,
         headRepository: { nameWithOwner: "fork/project" }
       };
       data = { repository: { pullRequest: exists ? pullRequest : null } };
@@ -171,13 +175,14 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
     .filter(([bin, group]) => bin === "gh" && group === "pr");
   assert.ok(!examples.some(([, , op]) => op === "checks"), "do not fetch CI a second time");
 
-  // A base advance can invalidate the CI snapshot even when the PR head is unchanged.
+  // The base and title can change independently on the same PR head.
   const views = examples.filter(([, , op]) => op === "view");
   assert.equal(views.length, 1);
   const [bin, ...args] = views[0];
   let snapshot;
-  for (const tip of [baseRefOid, "b".repeat(40)]) {
-    baseRefOid = tip;
+  for ([baseRefOid, title] of [
+    [base, originalTitle], [base, correctedTitle], ["b".repeat(40), correctedTitle]
+  ]) {
     const { stdout } = await exec(bin, args, { env, cwd, timeout: 5000 }).catch(error => {
       if (error.code !== "ENOENT" || process.env.CI) throw error;
       return {};
@@ -186,8 +191,9 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
     snapshot = JSON.parse(stdout);
     assert.equal(snapshot.id, "PR_upstream");
     assert.equal(snapshot.url, prUrl);
+    assert.equal(snapshot.title, title);
     assert.equal(snapshot.baseRefName, "main");
-    assert.equal(snapshot.baseRefOid, tip);
+    assert.equal(snapshot.baseRefOid, baseRefOid);
     assert.equal(snapshot.headRepository.nameWithOwner, "fork/project");
     assert.equal(snapshot.headRefName, "feature");
     assert.equal(snapshot.headRefOid, headRefOid);
@@ -342,8 +348,8 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
   const query = lifecycle.match(/^```graphql\r?\n([\s\S]*?)^```/m)?.[1];
   assert.ok(query, "missing lifecycle query");
   const request = { enabledAt: "2025-01-01T00:00:00Z", pullRequest: { id: snapshot.id } };
-  const original = { ...snapshot, title: "fix: update Widget" };
-  const corrected = { ...original, title: "fix: update widget" };
+  const original = { ...snapshot, title: originalTitle };
+  const corrected = { ...snapshot, title: correctedTitle };
   const stack = {
     ...original, id: "PR_stack", url: "https://github.com/upstream/project/pull/8",
     headRepository: { nameWithOwner: "upstream/project" }

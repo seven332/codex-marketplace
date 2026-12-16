@@ -8,11 +8,11 @@ description: Report GitHub PR status, CI failures, human and bot feedback, appro
 ## One Snapshot
 
 Return one read-only snapshot by default. Follow [GitHub reads](../../references/github-reads.md).
-Resolve the PR once. Read both repositories, refs and **tip SHAs** before and after collecting
-evidence, even for CI alone. Use the lifecycle reads for both checks when available:
+Resolve the PR once. Read the title, both repositories, refs and **tip SHAs** before and
+after collecting evidence, even for CI alone. Reuse lifecycle reads when available:
 
 ```bash
-gh pr view <pr-url> --json id,url,baseRefName,baseRefOid,headRepository,headRefName,headRefOid
+gh pr view <pr-url> --json id,url,title,baseRefName,baseRefOid,headRepository,headRefName,headRefOid
 ```
 
 Discard mixed snapshots and report drift. A new tip on the same base branch can change
