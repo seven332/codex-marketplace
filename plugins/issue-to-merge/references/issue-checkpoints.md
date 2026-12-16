@@ -7,16 +7,19 @@ its decision to the caller; it never starts another workflow.
 ## Test the direction
 
 Verify claims against repository guidance, code, tests, history and related work. Treat both
-the current scope and solution as hypotheses. Do not optimize for the smallest patch.
+the current scope and solution as hypotheses. Prefer the simplest design that meets the
+requirements, not the smallest patch.
 
 - **Framing** (before research): Is the problem real and necessary to solve now? Identify
   affected users, evidence, root cause, cost of doing nothing and hidden assumptions. Correct
   the problem, constraints, scope and testable acceptance criteria. Flag likely multi-PR work
   without prematurely designing slices.
 - **Plan** (after publication): Compare the strongest version of the proposed solution with
-  the status quo and credible alternatives. Check failure cases, data integrity, security,
-  compatibility, migration and rollback, timing, performance, operability, testability and
-  maintenance where relevant. Challenge scope in both directions. If multiple PRs are needed,
+  the status quo and credible alternatives. What could we remove or reuse? Which current
+  requirement or credible risk justifies the added complexity? Weigh impact as well as
+  likelihood. Check failure cases, data integrity, security, compatibility, migration and
+  rollback, timing, performance, operability, testability and maintenance where relevant.
+  Challenge scope in both directions. If multiple PRs are needed,
   require parent acceptance criteria, independently deliverable slices, dependency order and
   integration or rollout gates. Do not weaken the design to fit one PR.
 

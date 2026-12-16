@@ -80,10 +80,15 @@ Use this skill when the user asks to implement a GitHub issue after planning or 
    verified intended base under the shared contract; do not inherit unrelated PR or unpublished
    default-branch commits. Retain any earlier-work stash and its recovery receipt without applying
    it here.
-9. Implement the approved plan in small steps. For direct filesystem operations on repository
-   content, follow the
-   [filesystem-tool rules](../../references/repository-work-files.md#filesystem-tools). Do not
-   silently diverge from the approved direction.
+9. Implement the approved plan in small steps. Do not silently change its direction.
+   Follow the [filesystem-tool rules](../../references/repository-work-files.md#filesystem-tools).
+   - Fix invalid state at its source. Validate external input at the boundary and rely on
+     verified guarantees inside it instead of repeating checks at every call site.
+   - If stopping is safe and recovery is not required, propagate the error or fail clearly.
+     Preserve compatibility commitments, security and data integrity checks, cleanup and
+     rollback even for rare failures.
+   - Reuse existing mechanisms and remove logic the change makes obsolete. Don't add
+     options, abstractions or fallbacks for hypothetical callers.
 10. Add or update tests for behavior changes.
 11. Update documentation for behavior changes when relevant.
 12. Run documented validation commands. For each actionable finding needed for this PR, including

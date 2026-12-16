@@ -36,20 +36,22 @@ Follow the [PR lifecycle](../../references/pr-lifecycle.md) and
 `code-quality:code-quality` in **review** mode; if unavailable, stop and ask the user to
 enable it. Cover these six passes in that review of the **whole submitted change**:
 
-1. Scope and approach: check intent and the approved plan. Prefer the best justified solution
-   over the smallest diff; trace recurring fixes across callers to the shared cause.
+1. Scope and approach: check intent and the approved plan. Could deletion, reuse or a
+   change at the source meet the same requirements more simply? Trace recurring fixes
+   across callers to the shared cause, even if that means a larger diff.
 2. Correctness: trace data flow, edge cases, failure paths, compatibility and user-visible effects.
 3. Tests and docs: exercise transitions and overlapping conditions. Structural validation alone
    cannot prove a workflow makes the right decision.
 4. Timing and performance: check races, deadlocks, flaky tests, needless waiting and regressions.
 5. Resources and security: check cleanup, I/O, path safety, authorization and sensitive output.
-6. Maintainability: challenge special cases, duplication, shortcuts and unnecessary abstractions.
-   Flag redundant defensive checks. Does a rare case justify complicating the common path,
-   or would a clear error suffice?
+6. Maintainability: challenge duplication, special cases and unnecessary abstractions.
+   Does recovery justify complicating the common path, or is a clear error sufficient?
 
 Record evidence or non-applicability per pass. Read the current
 `<codex-work>/reviews/YYYYMMDD/pr-<number>/` reports; prior reports or verdicts cannot replace
-a round. Classify findings as `P0` (critical or release-blocking), `P1` (likely bug, broken
+a round. Report a finding only for a credible failure, violated requirement or concrete
+maintenance cost. A clean review needs no suggestions.
+Classify findings as `P0` (critical or release-blocking), `P1` (likely bug, broken
 workflow or important missing test) or `P2` (maintainability or cleanup). Choose
 `changes-requested` for necessary fixes, `needs-discussion` for an unresolved decision, or
 `lgtm` otherwise. Separate independent follow-ups; they alone do not block the verdict.
