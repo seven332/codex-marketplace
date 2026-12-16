@@ -106,10 +106,11 @@ merge-group-only checks. Inspect optional failures for defects; the failure alon
 
 - **Merge-authorized workflow:** return both rounds' evidence, the unpublished final result
   and outstanding gates to `pr-workflow` for [pr-merge](../pr-merge/SKILL.md). It alone owns
-  waiting, conflict recovery and admission. This handoff is not readiness or delivery.
-- **Otherwise:** for a confirmed default-target conflict use
-  [rebase-default-branch](../rebase-default-branch/SKILL.md) within its authority. Never
-  rebase a non-default target onto the default branch. If only CI or a transient mergeability
+  waiting, required branch updates and admission. This handoff is not readiness or delivery.
+- **Otherwise:** handle a [required update](../pr-check/SKILL.md#branch-updates) before
+  waiting. For the default target use [rebase-default-branch](../rebase-default-branch/SKILL.md)
+  and restart both rounds on the new head. Report a blocker for other targets or if
+  writes are prohibited. If only CI or a transient mergeability
   calculation remains pending, follow [paced waits](../../references/github-reads.md#waiting).
   Refresh the whole PR before deciding.
   Give updates; return **pending** on no-wait, cancellation or a wait limit while work

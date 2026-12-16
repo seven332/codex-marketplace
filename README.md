@@ -76,8 +76,9 @@ GitHub command payloads use `tmp/` and are removed after use.
 npm test
 ```
 
-The suite also runs the CI and PR lifecycle queries and verifies issue command destinations from a fork
-with a real `gh` against a local test server. These tests require `gh` on Linux/macOS CI;
+The suite also exercises branch policy queries and uses a real `gh` against a local server
+to check CI, PR lifecycle, review host selection and issue destinations from a fork.
+The CLI tests require `gh` on Linux/macOS CI;
 they skip locally if `gh` is unavailable. They do not contact GitHub or exercise a live merge queue.
 
 For a quick schema and repository-structure check without regression tests, run:
@@ -125,7 +126,8 @@ mention the exact skill as `$skill-name` or `$plugin-name:skill-name`.
   [GitHub reads](plugins/issue-to-merge/references/github-reads.md) are shared within a
   decision. CI reads required and optional results together, once per page. Reviews can
   reopen a verified diff locally. Monitors back off while idle and respect rate limits;
-  mutable gates are checked again before writing.
+  mutable gates are checked again before writing. Review identity and feedback use the
+  selected PR's host, even when the local CLI defaults to another host.
   PR operations share a [lifecycle](plugins/issue-to-merge/references/pr-lifecycle.md):
   queued PRs are read-only. Auto-merge alone allows otherwise authorized updates, including
   a requested rebase while CI is pending or failing, but never a duplicate merge or enqueue.
@@ -140,5 +142,6 @@ mention the exact skill as `$skill-name` or `$plugin-name:skill-name`.
   through verified delivery.
   Submission checks repository title rules. On a writable PR, standalone merge can correct
   a verified title format or mechanical lint/formatting failure without another prompt,
-  recheck the gates and resume monitoring. A routine default-branch conflict can be rebased
-  and reviewed again; a material change needs human direction.
+  recheck the gates and resume monitoring. Full review and merge can rebase a default-target
+  PR for a conflict or a required branch update, not merely because the branch is behind.
+  A new head needs fresh CI and review; a material change needs human direction.

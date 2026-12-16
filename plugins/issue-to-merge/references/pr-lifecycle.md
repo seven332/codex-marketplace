@@ -2,8 +2,11 @@
 
 Follow [GitHub reads](github-reads.md). Resolve the PR once. Use its verified URL or node ID
 for every read, write and handoff; a bare number or branch can select a different PR in a fork.
-On that host, query the PR node with `gh api graphql` (get a missing ID via
-`gh pr view <pr-url> --json id`). Include other needed PR fields in this read:
+Set `PR_HOST` from that URL, not the checkout or environment. Use
+`gh api graphql --hostname "$PR_HOST"` for the PR node (get a missing ID via
+`gh pr view <pr-url> --json id`). Pin every raw API call, including viewer, comment
+provenance, feedback and writes, to that host. Stop on an unverified host or missing
+credentials; never fall back to another account or host. Include other needed fields here:
 
 ```graphql
 query($id: ID!) {

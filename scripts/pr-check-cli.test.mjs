@@ -27,10 +27,19 @@ const schema = buildSchema(`
   type PullRequest {
     id: ID!, url: String, state: String, title: String!, baseRefName: String, baseRefOid: String
     headRefName: String, headRefOid: String, headRepository: Repository
+    mergeable: String, mergeStateStatus: String, baseRef: Ref
     isMergeQueueEnabled: Boolean, mergeQueueEntry: Entry
     autoMergeRequest(includeStack: Boolean): Request
     commits(last: Int!): Commits
   }
+  type Ref { branchProtectionRule: Protection, rules(first: Int!): Rules }
+  type Protection { requiresStatusChecks: Boolean!, requiresStrictStatusChecks: Boolean! }
+  type Rules { nodes: [Rule!]!, pageInfo: PageInfo! }
+  type Rule { type: String!, parameters: RequiredStatusChecksParameters }
+  type RequiredStatusChecksParameters {
+    strictRequiredStatusChecksPolicy: Boolean!, requiredStatusChecks: [RequiredCheck!]!
+  }
+  type RequiredCheck { context: String!, integrationId: Int }
   type Repository { nameWithOwner: String }
   type Entry { id: ID! }
   type Request { enabledAt: String, pullRequest: PullRequest }
@@ -117,6 +126,61 @@ test("local review covers the submitted objects from a subdirectory", async (t) 
   assert.match(patch, /^\+nested change$/m);
   await git("replace", head, base);
   assert.equal(await review(), patch, "local replacements must not change the reviewed objects");
+});
+
+test("the same conflict-free, behind PR exposes strict and loose policies separately", async () => {
+  const md = await readFile(new URL("pr-check/SKILL.md", skills), "utf8");
+  const fragment = md.match(/^```graphql\r?\n([\s\S]*?)^```/m)?.[1];
+  assert.ok(fragment);
+  const source = `{ node(id: "PR") { ... on PullRequest { headRefOid baseRefOid ...BranchUpdate } } }
+    ${fragment}`;
+  for (const [classic, ruleset] of [[false, false], [true, false], [false, true]]) {
+    const node = {
+      headRefOid: "head", baseRefOid: "base", mergeable: "MERGEABLE", mergeStateStatus: "BEHIND",
+      baseRef: {
+        branchProtectionRule: { requiresStatusChecks: true, requiresStrictStatusChecks: classic },
+        rules: {
+          pageInfo: { hasNextPage: false, endCursor: null },
+          nodes: [{
+            type: "REQUIRED_STATUS_CHECKS",
+            parameters: {
+              strictRequiredStatusChecksPolicy: ruleset,
+              requiredStatusChecks: [{ context: "unit", integrationId: 42 }]
+            }
+          }]
+        }
+      }
+    };
+    const result = await graphql({ schema, source, rootValue: { node } });
+    assert.deepEqual(structuredClone(result), { data: { node } });
+  }
+});
+
+test("review identity and evidence follow the PR host, not the ambient host", cliOptions, async (t) => {
+  const { server, env, cwd } = await cliFixture(t);
+  env.GH_ENTERPRISE_TOKEN = "fixture-only";
+  server.on("request", (req, res) => {
+    req.resume();
+    const login = req.headers.host;
+    const reply = req.url.endsWith("/user") ? { login } : { data: { viewer: { login } } };
+    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(reply));
+  });
+
+  const hosts = [["github.com", "api.github.com"], ["reviews.example.invalid", "reviews.example.invalid"]];
+  for (const path of ["pr-review/SKILL.md", "../references/pr-lifecycle.md", "../references/pr-feedback.md"]) {
+    const md = await readFile(new URL(path, skills), "utf8");
+    const command = md.match(/`gh (api (?:user|graphql)[^`\n]*)`/)?.[1];
+    assert.ok(command, path);
+    for (const [host, expected] of hosts) {
+      const args = command.split(/\s+/).map(arg => arg === '"$PR_HOST"' ? host : arg.replace(/^'|'$/g, ""));
+      if (args[1] === "graphql") args.push("-f", "query={viewer{login}}", "--jq", ".data.viewer.login");
+      const result = await exec("gh", args, { env, cwd, timeout: 5000 }).catch(error => {
+        if (error.code !== "ENOENT" || process.env.CI) throw error;
+      });
+      if (!result) return t.skip("GitHub CLI is not installed");
+      assert.equal(result.stdout.trim(), expected, path);
+    }
+  }
 });
 
 test("documented snapshots isolate the selected PR's checks and lifecycle", cliOptions, async (t) => {

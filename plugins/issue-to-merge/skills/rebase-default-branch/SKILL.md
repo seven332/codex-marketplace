@@ -15,7 +15,9 @@ description: Rebase the current feature branch onto the latest repository defaul
    Only for a direct request that also authorizes publishing the local-only commits may
    the local tip be ahead; inspect that range before rebasing. Otherwise stop on mismatch.
    Auto-merge alone and pending or failed checks do not block an explicit rebase.
-   CI failure alone does not call for one.
+   For automatic recovery, verify the [required default-target update](../pr-check/SKILL.md#branch-updates)
+   against the **submitted head** before rebasing and again before pushing. Stop if
+   the requirement no longer holds or cannot be verified.
 2. Refuse to rebase when uncommitted changes are present. Ask how the user wants to handle them;
    do not stash or discard automatically.
 3. Resolve `BASE_SOURCE`, the full `BASE_REF`, and its `BASE_OID` independently of the push destination:
@@ -51,7 +53,7 @@ description: Rebase the current feature branch onto the latest repository defaul
      "${PUSH_URL:?}" "${REBASED_HEAD:?}:$ref"
    ```
    This skill request, an authorized `pr-merge`, an active `pr-workflow`/`pr-workflow-loop`,
-   or `pr-review-fix` recovering a confirmed default-target conflict covers the same-branch
+   or full `pr-review-fix` recovering a required default-target update covers the same-branch
    lease update. On rejection, inspect the remote change instead of
    refreshing the lease just to retry. Verify the published head equals the validated commit.
    Recheck PR lifecycle and both tips, report any auto-merge or queue change, and require

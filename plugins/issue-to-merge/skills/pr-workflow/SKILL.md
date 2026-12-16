@@ -17,8 +17,8 @@ boundaries.
 
 Follow [GitHub reads](../../references/github-reads.md). Pass the verified viewer, resource IDs
 and current observation to the next skill instead of restarting discovery. Before using
-any durable marker, resolve a missing viewer with `gh api user --hostname "$GH_HOST" --jq '.login'`
-using the verified GitHub host.
+any durable marker, resolve a missing viewer on the verified issue or PR host, never
+from the ambient `GH_HOST`.
 A trusted workflow marker must be the comment's first non-whitespace
 line and match the expected grammar exactly. By default, its comment must have
 `viewerDidAuthor: true` with an `author.login` equal to that identity. Repository guidance may name
@@ -130,7 +130,7 @@ and **stop at readiness**.
 ### 7. Monitor An Authorized Merge
 
 With explicit merge approval, pass both rounds' evidence, the final review result and
-outstanding gates to [pr-merge](../pr-merge/SKILL.md). It owns waiting, conflict recovery,
+outstanding gates to [pr-merge](../pr-merge/SKILL.md). It owns waiting, required branch updates,
 final verdict publication before admission, and delivery. On resume or handoff, match the PR,
 target, head and diff to the review evidence; a SHA or verdict alone is insufficient.
 An existing auto-merge request does not authorize a second submission.

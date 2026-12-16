@@ -55,9 +55,10 @@ repair, recovery, waiting, or submission. Return the reason and head when the ca
    `lgtm` result to this PR, target, head and submitted diff. Return missing or stale evidence
    to the workflow **before waiting for CI**, including after a rebase. Standalone merge uses
    repository-required review; it neither requires nor publishes a Codex verdict.
-4. For a confirmed conflict with the **default target**, use `rebase-default-branch` on a clean
-   matching checkout. Never rebase a non-default target or a queue-neighbour conflict onto the
-   default branch. Stop before publishing a material or ambiguous resolution; otherwise validate,
+4. Handle a [required update](../pr-check/SKILL.md#branch-updates) before waiting.
+   For the **default target**, use [rebase-default-branch](../rebase-default-branch/SKILL.md)
+   on a clean matching checkout. Report a blocker for other targets, a queue-neighbour conflict
+   or prohibited writes. Stop before publishing a material or ambiguous resolution; otherwise validate,
    publish with the original lease, and start again on the new head. Do not repeat a recovery
    that made no progress.
 5. Once all other gates pass, **in `pr-workflow` only**,
@@ -78,8 +79,8 @@ repair, recovery, waiting, or submission. Return the reason and head when the ca
 ## Routine Repairs
 
 On a writable PR, use the failing check, its actual input and repository rules to verify the
-cause belongs to this PR, not another queue member. Standalone merge authorizes only these
-deterministic corrections without another prompt:
+cause belongs to this PR, not another queue member. Apart from required branch updates,
+standalone merge authorizes only these corrections without another prompt:
 
 - **Title format:** use [pr-submit](../pr-submit/SKILL.md) for a title-only correction
   such as required casing. For a merge-message failure, verify the checked text comes from

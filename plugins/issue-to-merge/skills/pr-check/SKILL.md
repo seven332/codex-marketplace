@@ -24,7 +24,7 @@ For a full check:
 - Check the [PR lifecycle](../../references/pr-lifecycle.md) before and after the snapshot;
   report queue policy, actual entry and auto-merge separately. Recheck on drift even at the
   same SHA. Include draft status, requested reviews, required and outstanding approvals,
-  changes requested, conflicts and mergeability.
+  changes requested, conflicts, mergeability and the [branch update decision](#branch-updates).
 - [Inspect feedback](../../references/pr-feedback.md#inspect), including inline threads.
   Return the findings and thread identities, without replying or resolving.
 - Report CI independently as below. A narrower status request may skip unrelated evidence;
@@ -32,6 +32,33 @@ For a full check:
 
 Never edit, push, retry jobs, open issues or merge. Return findings to the caller;
 only an authorized repair flow may act on them.
+
+## Branch Updates
+
+Report a **required update** for a confirmed conflict with the target. Without a conflict,
+require both a submitted head missing the base tip (reuse the verified merge base)
+and an effective rule blocking this PR until updated. Check classic protection and
+active rulesets with required checks. Include missing fields in the full PR observation,
+not a separate poll. For example, paginate the base rules as needed:
+
+```graphql
+fragment BranchUpdate on PullRequest {
+  mergeable mergeStateStatus
+  baseRef {
+    branchProtectionRule { requiresStatusChecks requiresStrictStatusChecks }
+    rules(first: 100) {
+      pageInfo { hasNextPage endCursor }
+      nodes { type parameters { ... on RequiredStatusChecksParameters {
+        strictRequiredStatusChecksPolicy requiredStatusChecks { context integrationId }
+      } } }
+    }
+  }
+}
+```
+
+A newer base, `BEHIND`, or failed CI alone is insufficient. Skip the update under loose
+policy or when the queue accepts the head for combined testing. If the requirement is
+unclear, report it as unknown; neither authorize a rewrite nor clear the gate.
 
 ## CI
 
