@@ -22,8 +22,9 @@ for audit/review requests and `cleanup` only when the user asks to modify code.
 
 ## First Principles
 
-- Read the repository's own guidance first: `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, README
-  files, project docs, package scripts, lint/type/test configuration, and nearby tests.
+- Read the repository's own guidance first: `AGENTS.md`, `CLAUDE.md`, `REVIEW.md`,
+  `CONTRIBUTING.md`, README files, project docs, package scripts, lint/type/test configuration, and
+  nearby tests.
 - Treat local project conventions as the source of truth when they are explicit.
 - Do not assume framework, language, test runner, package manager, or service layout before
   inspecting the repository.
@@ -42,9 +43,12 @@ common locations with `rg --files` and read the relevant files before applying g
 
 Prioritize files whose names or paths include:
 
-- `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `DEVELOPMENT.md`, `README.md`
-- `docs/`, `.github/`, `guides/`, `architecture/`, `adr/`
+- `AGENTS.md`, `CLAUDE.md`, `REVIEW.md`, `CONTRIBUTING.md`, `DEVELOPMENT.md`, `README.md`
+- `docs/`, `.github/`, `guides/`, `architecture/`, `adr/`, and documentation indexes linked from
+  top-level repository guidance
 - `quality`, `code-quality`, `bad-smell`, `testing`, `test`, `lint`, `typecheck`, `style`
+- framework, UI, state-management, and surface guides matching the changed files (for example,
+  `react`, `ui`, `state`, `frontend`, `api`, `ios`, or `android`)
 - framework-specific testing docs such as `api-testing`, `cli-testing`, `app-testing`, or
   `e2e-testing`
 

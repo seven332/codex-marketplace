@@ -33,8 +33,9 @@ the active workspace under `<codex-work>/research/`; never use an operating-syst
    - Otherwise choose a sanitized task slug using lowercase letters, numbers, and hyphens.
    The default artifact directory is `<codex-work>/research/<task-slug>/`.
 3. Create `research.md` in the resolved artifact directory.
-4. Read repository guidance first, such as `AGENTS.md`, `CONTRIBUTING.md`, README files, docs,
-   package scripts, test configuration, and nearby tests.
+4. Read repository guidance first, such as `AGENTS.md`, `CLAUDE.md`, `REVIEW.md`,
+   `CONTRIBUTING.md`, README files, documentation indexes and the framework or surface guides they
+   link for the affected area, package scripts, test configuration, and nearby tests.
 5. Research systematically:
    - Identify relevant entry points, modules, commands, data flows, and dependencies.
    - Trace callers and state changes rather than only reading changed lines.
