@@ -129,6 +129,9 @@ mention the exact skill as `$skill-name` or `$plugin-name:skill-name`.
   PR operations share a [lifecycle](plugins/issue-to-merge/references/pr-lifecycle.md):
   queued PRs are read-only. Auto-merge alone allows otherwise authorized updates, including
   a requested rebase while CI is pending or failing, but never a duplicate merge or enqueue.
+  [pr-explain](plugins/issue-to-merge/skills/pr-explain/SKILL.md) explains what a PR changes
+  and why, including data, performance and risks. Run it on its own or get the explanation
+  automatically in the final `pr-workflow` response.
   [pr-check](plugins/issue-to-merge/skills/pr-check/SKILL.md) reports CI, feedback and
   merge blockers without writing. It watches CI only on request.
   [pr-review](plugins/issue-to-merge/skills/pr-review/SKILL.md) reviews once without editing

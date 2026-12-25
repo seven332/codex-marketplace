@@ -123,8 +123,8 @@ URL, submitted `headRefOid`, implementation issue, and parent when present.
 
 Start [pr-review-fix](../pr-review-fix/SKILL.md) immediately after submission, while CI runs.
 Pass the PR URL, target, intended closing issues and the user's merge and wait instructions.
-It owns the review, CI and feedback repair loop. Without merge approval, report its result
-and **stop at readiness**.
+It owns the review, CI and feedback repair loop. Without merge approval, **stop at readiness**
+and give the [final response](#final-response) without entering steps 7–8.
 
 ### 7. Monitor An Authorized Merge
 
@@ -154,6 +154,14 @@ completed and remaining siblings, blocked dependencies and unmaterialized slices
   merged PR from a completed issue; report mismatches and leave closed parents untouched.
 
 Never close the parent or start another PR here.
+
+## Final Response
+
+When finishing with a PR, call [pr-explain](../pr-explain/SKILL.md) once and include its
+explanation alongside the workflow result and any blockers. Pass the PR URL and the
+latest verified change after any fixes or rebase. For a delivered PR, use the verified
+change that landed, even after switching back to the default branch. This is a chat
+response, not another review or a condition for delivery.
 
 ## Related Skills
 

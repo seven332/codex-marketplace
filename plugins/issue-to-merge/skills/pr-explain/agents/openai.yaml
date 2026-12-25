@@ -1,0 +1,4 @@
+interface:
+  display_name: "PR Explain"
+  short_description: "Explain what a pull request changes and why it matters."
+  default_prompt: "Use $pr-explain to explain this PR's behavior changes, data impact, performance and new risks."
