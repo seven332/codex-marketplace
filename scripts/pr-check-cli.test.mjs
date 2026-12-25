@@ -204,12 +204,14 @@ test("documented commands isolate the selected PR's diff, checks and lifecycle",
     assert.equal(snapshot.headRefOid, headRefOid);
   }
 
-  // A standalone explanation must read the upstream patch even in a same-number fork.
-  const explain = await readFile(new URL("pr-explain/SKILL.md", skills), "utf8");
-  const diff = explain.match(/`gh (pr diff [^`\n]+)`/);
-  assert.ok(diff, "missing PR diff command");
-  const diffArgs = diff[1].split(/\s+/).map(arg => arg === "<pr-url>" ? prUrl : arg);
-  assert.equal((await exec("gh", diffArgs, { env, cwd, timeout: 5000 })).stdout, patch);
+  // Both read-only skills must read the upstream patch even in a same-number fork.
+  for (const skill of ["pr-explain", "pr-rethink"]) {
+    const text = await readFile(new URL(`${skill}/SKILL.md`, skills), "utf8");
+    const diff = text.match(/`gh (pr diff [^`\n]+)`/);
+    assert.ok(diff, `missing PR diff command in ${skill}`);
+    const diffArgs = diff[1].split(/\s+/).map(arg => arg === "<pr-url>" ? prUrl : arg);
+    assert.equal((await exec("gh", diffArgs, { env, cwd, timeout: 5000 })).stdout, patch, skill);
+  }
 
   // Use the documented gh arguments as argv, with no shell or ambient credentials.
   const command = md.match(/^```bash\r?\n(gh api graphql [^']+)\s*'([^']+)'\r?\n```/m);

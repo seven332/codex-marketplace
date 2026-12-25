@@ -132,6 +132,9 @@ mention the exact skill as `$skill-name` or `$plugin-name:skill-name`.
   [pr-explain](plugins/issue-to-merge/skills/pr-explain/SKILL.md) explains what a PR changes
   and why, including data, performance and risks. Run it on its own or get the explanation
   automatically in the final `pr-workflow` response.
+  [pr-rethink](plugins/issue-to-merge/skills/pr-rethink/SKILL.md) looks at why fixes
+  keep coming and whether the current design is worth keeping. It recommends a next
+  step in chat without changing the PR or starting another review.
   [pr-check](plugins/issue-to-merge/skills/pr-check/SKILL.md) reports CI, feedback and
   merge blockers without writing. It watches CI only on request.
   [pr-review](plugins/issue-to-merge/skills/pr-review/SKILL.md) reviews once without editing

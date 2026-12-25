@@ -1,0 +1,4 @@
+interface:
+  display_name: "PR Rethink"
+  short_description: "Decide whether to keep fixing a PR or rethink its design."
+  default_prompt: "Use $pr-rethink to explain why fixes keep surfacing in this PR and whether a simpler design would help."
