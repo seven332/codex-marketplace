@@ -119,8 +119,9 @@ test("local review covers the submitted objects from a subdirectory", async (t) 
   assert.equal(await review(), patch, "local replacements must not change the reviewed objects");
 });
 
-test("documented snapshots isolate the selected PR's checks and lifecycle", cliOptions, async (t) => {
+test("documented commands isolate the selected PR's diff, checks and lifecycle", cliOptions, async (t) => {
   const { server, env, cwd } = await cliFixture(t);
+  const patch = "diff --git a/price b/price\n--- a/price\n+++ b/price\n@@ -1 +1 @@\n-10\n+12\n";
   const headRefOid = "1234567890abcdef1234567890abcdef12345678";
   const originalTitle = "fix: update Widget";
   const correctedTitle = "fix: update widget";
@@ -133,6 +134,10 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
 
   server.on("request", async (req, res) => {
     requests++;
+    if (req.method === "GET" && req.url === "/repos/upstream/project/pulls/7" &&
+        req.headers.accept?.includes("diff")) {
+      return res.writeHead(200, { "content-type": "text/plain" }).end(patch);
+    }
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const { query = "", variables = {} } = JSON.parse(Buffer.concat(chunks).toString() || "{}");
@@ -198,6 +203,13 @@ test("documented snapshots isolate the selected PR's checks and lifecycle", cliO
     assert.equal(snapshot.headRefName, "feature");
     assert.equal(snapshot.headRefOid, headRefOid);
   }
+
+  // A standalone explanation must read the upstream patch even in a same-number fork.
+  const explain = await readFile(new URL("pr-explain/SKILL.md", skills), "utf8");
+  const diff = explain.match(/`gh (pr diff [^`\n]+)`/);
+  assert.ok(diff, "missing PR diff command");
+  const diffArgs = diff[1].split(/\s+/).map(arg => arg === "<pr-url>" ? prUrl : arg);
+  assert.equal((await exec("gh", diffArgs, { env, cwd, timeout: 5000 })).stdout, patch);
 
   // Use the documented gh arguments as argv, with no shell or ambient credentials.
   const command = md.match(/^```bash\r?\n(gh api graphql [^']+)\s*'([^']+)'\r?\n```/m);
